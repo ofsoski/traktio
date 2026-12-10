@@ -43,20 +43,20 @@
           <p class="waiting">Waiting for approval<span>.</span><span>.</span><span>.</span></p>
         </div>
       </div>
-      <div class="art" aria-hidden="true">
-        <div>
-          <b>Up Next <span>- Series</span></b>
-          <div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <figure class="demo-loop" aria-hidden="true">
+        <ol id="demo-lists" class="demo-lists"></ol>
+        <div class="app-frame">
+          <nav>
+            <span class="stremio-mark"></span><span data-icon="home"></span><span data-icon="compass"></span
+            ><span data-icon="library"></span><span data-icon="calendar"></span><span data-icon="puzzle"></span
+            ><span data-icon="settings"></span>
+          </nav>
+          <div class="app-main">
+            <div class="app-search">Search<span data-icon="search"></span></div>
+            <div id="demo-screen" class="app-rows"></div>
+          </div>
         </div>
-        <div>
-          <b>Watchlist <span>- Trakt</span></b>
-          <div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        </div>
-        <div>
-          <b>A24 Essentials <span>- Trakt</span></b>
-          <div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        </div>
-      </div>
+      </figure>
     </section>
 
     <p id="loading">Loading…</p>
@@ -238,7 +238,17 @@
         </div>
       </section>
       <aside class="preview">
-        <div class="screen" id="board"></div>
+        <div class="app-frame">
+          <nav>
+            <span class="stremio-mark"></span><span data-icon="home"></span><span data-icon="compass"></span
+            ><span data-icon="library"></span><span data-icon="calendar"></span><span data-icon="puzzle"></span
+            ><span data-icon="settings"></span>
+          </nav>
+          <div class="app-main">
+            <div class="app-search">Search<span data-icon="search"></span></div>
+            <div class="app-rows" id="board"></div>
+          </div>
+        </div>
       </aside>
     </div>
 

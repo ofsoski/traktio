@@ -1,4 +1,13 @@
 const ICONS = {
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  compass:
+    '<path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/><circle cx="12" cy="12" r="10"/>',
+  library: '<rect width="18" height="14" x="3" y="7" rx="2"/><path d="M6 3h12"/>',
+  calendar:
+    '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  puzzle:
+    '<path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/>',
+  search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
   external:
     '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   refresh:
@@ -772,11 +781,113 @@ function setTheme(theme) {
   };
 }
 
+const DEMO_LISTS = {
+  upnext: {
+    name: 'Up Next',
+    source: 'Series',
+    posters: ['tt0903747', 'tt0944947', 'tt7366338', 'tt0306414', 'tt5753856', 'tt0141842', 'tt0367279', 'tt4574334'],
+  },
+  watchlist: {
+    name: 'Watchlist',
+    source: 'Trakt',
+    posters: ['tt0816692', 'tt1375666', 'tt0468569', 'tt1160419', 'tt0137523', 'tt15398776', 'tt2861424', 'tt0110912'],
+  },
+  a24: {
+    name: 'A24 Essentials',
+    source: 'Trakt',
+    posters: ['tt4975722', 'tt5052448', 'tt7784604', 'tt6751668', 'tt2582802', 'tt1392190', 'tt0482571', 'tt0407887'],
+  },
+};
+const DEMO_FRAMES = [
+  { order: ['upnext', 'watchlist', 'a24'], off: ['a24'], focus: null },
+  { order: ['upnext', 'watchlist', 'a24'], off: ['a24'], focus: 'a24' },
+  { order: ['upnext', 'watchlist', 'a24'], off: [], focus: 'a24' },
+  { order: ['upnext', 'watchlist', 'a24'], off: [], focus: 'watchlist' },
+  { order: ['watchlist', 'upnext', 'a24'], off: [], focus: 'watchlist' },
+  { order: ['watchlist', 'upnext', 'a24'], off: [], focus: 'a24' },
+  { order: ['watchlist', 'upnext', 'a24'], off: [], focus: 'a24', rename: 'Weekend picks' },
+  { order: ['watchlist', 'upnext', 'a24'], off: [], focus: null, rename: 'Weekend picks' },
+];
+const DEMO_STEP_MS = 1300;
+
+const demoPoster = (imdb) => `https://images.metahub.space/poster/medium/${imdb}/img`;
+
+function renderDemoFrame(frame) {
+  const name = (key) => (key === 'a24' && frame.rename) || DEMO_LISTS[key].name;
+  let number = 0;
+  $('demo-lists').replaceChildren(
+    ...frame.order.map((key) => {
+      const on = !frame.off.includes(key);
+      const li = document.createElement('li');
+      li.className = 'row' + (on ? '' : ' off') + (frame.focus === key ? ' focus' : '');
+      li.dataset.key = key;
+      li.innerHTML =
+        '<span class="no"></span><span class="name"></span><div class="controls"><span class="icon-btn"></span></div>';
+      if (on) li.firstChild.textContent = String(++number).padStart(2, '0');
+      li.querySelector('.name').textContent = name(key);
+      li.querySelector('.icon-btn').innerHTML = icon(on ? 'eye' : 'eyeOff');
+      return li;
+    }),
+  );
+  $('demo-screen').replaceChildren(
+    ...frame.order
+      .filter((key) => !frame.off.includes(key))
+      .map((key) => {
+        const row = document.createElement('div');
+        row.className = 'board-row';
+        row.dataset.key = key;
+        row.innerHTML = '<h3><b></b><span></span></h3><div class="posters"></div>';
+        row.querySelector('b').textContent = name(key);
+        row.querySelector('h3 span').textContent = ` - ${DEMO_LISTS[key].source}`;
+        row.lastChild.append(
+          ...DEMO_LISTS[key].posters.map((imdb) => {
+            const poster = document.createElement('div');
+            poster.className = 'poster';
+            poster.style.backgroundImage = `url("${demoPoster(imdb)}")`;
+            return poster;
+          }),
+        );
+        return row;
+      }),
+  );
+}
+
+function slideIntoPlace(ids, render) {
+  const before = new Map();
+  for (const id of ids) for (const el of $(id).children) before.set(`${id}:${el.dataset.key}`, el.offsetTop);
+  render();
+  for (const id of ids)
+    for (const el of $(id).children) {
+      const top = before.get(`${id}:${el.dataset.key}`);
+      if (top === undefined) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: 'ease-out' });
+      else if (top !== el.offsetTop)
+        el.animate([{ transform: `translateY(${top - el.offsetTop}px)` }, { transform: 'none' }], {
+          duration: 450,
+          easing: 'ease-out',
+        });
+    }
+}
+
+function playDemo() {
+  for (const list of Object.values(DEMO_LISTS)) for (const imdb of list.posters) new Image().src = demoPoster(imdb);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return renderDemoFrame(DEMO_FRAMES.at(-1));
+  let step = 0;
+  const tick = () => {
+    if ($('connect').hidden) return;
+    const frame = DEMO_FRAMES[step];
+    slideIntoPlace(['demo-lists', 'demo-screen'], () => renderDemoFrame(frame));
+    step = (step + 1) % DEMO_FRAMES.length;
+    setTimeout(tick, step === 0 ? DEMO_STEP_MS * 2 : DEMO_STEP_MS);
+  };
+  tick();
+}
+
 function showConnect(message) {
   $('loading').hidden = true;
   document.body.classList.add('signed-out');
   $('connect').hidden = false;
   if (message) $('connect-text').textContent = message;
+  playDemo();
   $('connect-btn').onclick = connect;
 }
 
