@@ -385,15 +385,30 @@ const toStremioCatalog = (row: Row) => ({
   extra: [{ name: 'skip' }],
 });
 
+const manifestBase = () => ({
+  id: 'community.traktio',
+  name: 'Traktio',
+  description: 'Trakt lists on your Stremio home screen. Unofficial: not endorsed or certified by Trakt.',
+  logo: `${config.baseUrl}/logo.png`,
+  types: ['movie', 'series', COMBINED_TYPE],
+});
+
+app.get('/manifest.json', cors(), (c) =>
+  c.json({
+    ...manifestBase(),
+    version: '0.1.0',
+    resources: ['catalog'],
+    catalogs: [],
+    behaviorHints: { configurable: true, configurationRequired: true },
+  }),
+);
+
 app.get('/:uid/manifest.json', cors(), (c) => {
   const user = getUser(c.req.param('uid'));
   if (!user) return c.json({ error: 'Unknown addon URL' }, 404);
   return c.json({
-    id: 'community.traktio',
+    ...manifestBase(),
     version: `0.1.${Math.floor(user.updatedAt / 1000)}`,
-    name: 'Traktio',
-    description: 'Trakt lists on your Stremio home screen. ' + 'Unofficial: not endorsed or certified by Trakt.',
-    logo: `${config.baseUrl}/logo.png`,
     resources: [
       'catalog',
       ...(user.settings.streamActions ? [{ name: 'stream', types: ['movie', 'series'], idPrefixes: ['tt'] }] : []),
@@ -401,7 +416,6 @@ app.get('/:uid/manifest.json', cors(), (c) => {
         ? [{ name: 'meta', types: ['movie', 'series'], idPrefixes: ['tt', ACTION_PREFIX] }]
         : []),
     ],
-    types: ['movie', 'series', COMBINED_TYPE],
     catalogs: user.rows.filter((row) => row.enabled).map(toStremioCatalog),
     behaviorHints: { configurable: true },
   });
