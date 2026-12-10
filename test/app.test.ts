@@ -70,6 +70,16 @@ test('settings keep only known boolean values', async () => {
   assert.deepEqual(await res.json(), { showRatings: false, streamActions: true, titleChips: false });
 });
 
+test('the public manifest asks Stremio to configure before installing', async () => {
+  const res = await app.request('/manifest.json');
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('Access-Control-Allow-Origin'), '*');
+  const manifest = await res.json();
+  assert.equal(manifest.id, 'community.traktio');
+  assert.deepEqual(manifest.catalogs, []);
+  assert.deepEqual(manifest.behaviorHints, { configurable: true, configurationRequired: true });
+});
+
 test('manifest lists enabled rows and the resources settings turn on', async () => {
   saveRows(user.id, [row('watchlist'), row('trending', { enabled: false })]);
   const manifest = await (await app.request(`/${user.id}/manifest.json`)).json();
