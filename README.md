@@ -6,6 +6,8 @@
 
 <p align="center">Trakt lists on your Stremio home screen.</p>
 
+<p align="center"><a href="https://traktio.ofsoski.com"><b>Use it at traktio.ofsoski.com</b></a>, or run your own.</p>
+
 <p align="center">
   <img src="docs/screenshot.png" alt="Traktio configure page" width="720">
 </p>
@@ -18,7 +20,7 @@
 
 Scrobbling is left to Stremio's built-in Trakt integration.
 
-## Run it
+## Run your own
 
 1. Create an app at <https://developer.trakt.tv> and copy its Client ID.
 2. `cp .env.example .env` and set `TRAKT_CLIENT_ID`.
