@@ -963,7 +963,6 @@ ol {
   .demo-loop {
     grid-template-columns: minmax(0, 1fr);
   }
-
   .layout {
     display: flex;
     flex-direction: column;
@@ -1003,8 +1002,8 @@ ol {
   body:not(.show-preview) .preview {
     display: none;
   }
-  .screen {
-    max-height: 60vh;
+  .preview .app-frame {
+    height: 60vh;
   }
 }
 @media (max-width: 560px) {
