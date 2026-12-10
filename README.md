@@ -6,7 +6,7 @@
 
 <p align="center">Trakt lists on your Stremio home screen.</p>
 
-<p align="center"><a href="https://traktio.ofsoski.com"><b>Use it at traktio.ofsoski.com</b></a>, or run your own.</p>
+<p align="center"><a href="https://traktio.ofsoski.com">traktio.ofsoski.com</a></p>
 
 <p align="center">
   <img src="docs/screenshot.png" alt="Traktio configure page" width="720">
