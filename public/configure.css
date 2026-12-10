@@ -209,9 +209,8 @@ h1 {
   margin: 0 auto;
   padding: 40px 24px;
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  gap: 64px;
-  align-items: center;
+  gap: 48px;
+  align-content: start;
   animation: enter 0.5s ease-out both;
 }
 .connect h2 {
@@ -271,41 +270,148 @@ h1 {
     opacity: 1;
   }
 }
-.art {
+.demo-loop {
   display: grid;
-  gap: 18px;
-  padding: 22px 0 22px 22px;
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--screen);
-  color: var(--screen-text);
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 40px;
+  margin: 0;
   animation: enter 0.5s 0.12s ease-out both;
 }
-.art b {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 13px;
+.demo-lists {
+  pointer-events: none;
+  align-self: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.art b span {
-  color: var(--screen-muted);
+.demo-lists .row {
+  transition: background 0.2s ease-out;
+}
+.demo-lists .row.focus {
+  background: var(--hover);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.app-frame {
+  container-type: inline-size;
+  display: flex;
+  border-radius: 12px;
+  overflow: hidden;
+  color: #f2f0ec;
+  background: linear-gradient(160deg, #1f1d1b 0%, #121110 55%, #0b0a0a 100%);
+}
+.app-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.app-frame nav {
+  flex: none;
+  width: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 26px;
+  padding-top: 18px;
+  color: #8f8a83;
+}
+.app-frame nav .stremio-mark {
+  width: 22px;
+  height: 22px;
+  margin-bottom: 18px;
+  color: #f2f0ec;
+}
+.app-frame nav [data-icon='home'] {
+  color: #ff5c39;
+}
+.app-frame nav svg {
+  width: 20px;
+  height: 20px;
+}
+.app-search {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(60%, 340px);
+  margin: 14px auto 6px;
+  padding: 7px 14px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.06);
+  color: #8f8a83;
+  font-size: 12px;
+}
+.app-search svg {
+  width: 14px;
+  height: 14px;
+}
+.app-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 8px 0 0 8px;
+}
+#board {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.app-frame .board-row {
+  margin-bottom: 18px;
+}
+.app-frame .board-row h3 {
+  display: flex;
+  align-items: baseline;
+  margin: 0 18px 10px 0;
+  font-size: 17px;
   font-weight: 400;
 }
-.art div div {
-  display: flex;
-  gap: 8px;
+.app-frame .board-row h3 b {
+  font-weight: 400;
 }
-.art i {
-  flex: none;
-  width: 64px;
-  aspect-ratio: 2 / 3;
-  border-radius: 4px;
-  background: var(--tile);
+.app-frame .board-row h3 b + span {
+  white-space: pre;
 }
-.art > div:nth-child(2) {
-  opacity: 0.6;
+.app-frame .board-row h3::after {
+  content: 'See All ›';
+  margin-left: auto;
+  color: #8f8a83;
+  font-size: 12px;
 }
-.art > div:nth-child(3) {
-  opacity: 0.3;
+.app-frame .board-row h3 .from {
+  margin-left: 8px;
+  color: #8f8a83;
+  font-size: 12px;
+}
+.app-frame .posters {
+  gap: 12px;
+  padding: 0 18px 6px 0;
+}
+.app-frame .poster {
+  flex: 0 0 92px;
+  border-radius: 8px;
+  background-color: rgb(255 255 255 / 0.06);
+}
+.app-frame .empty {
+  margin: 0;
+  color: #8f8a83;
+}
+@container (max-width: 620px) {
+  .app-search {
+    display: none;
+  }
+  .app-frame nav {
+    width: 44px;
+    gap: 22px;
+  }
+  .app-rows {
+    padding-top: 18px;
+  }
+}
+.demo-loop .app-frame {
+  height: 612px;
+}
+.preview .app-frame {
+  height: calc(100vh - 110px);
 }
 
 #loading {
@@ -813,31 +919,6 @@ ol {
   top: 16px;
   align-self: start;
 }
-.screen {
-  background: var(--screen);
-  color: var(--screen-text);
-  border-radius: 12px;
-  padding: 20px 0 6px;
-  max-height: calc(100vh - 110px);
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-.board-row {
-  margin-bottom: 20px;
-}
-.board-row h3 {
-  font-size: 13px;
-  font-weight: 600;
-  margin: 0 20px 8px;
-}
-.board-row h3 span {
-  color: var(--screen-muted);
-  font-weight: 400;
-}
-.board-row h3 .from {
-  font-size: 11px;
-  margin-left: 6px;
-}
 .posters {
   display: flex;
   gap: 8px;
@@ -879,6 +960,9 @@ ol {
     gap: 40px;
     align-content: start;
   }
+  .demo-loop {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .layout {
     display: flex;
     flex-direction: column;
@@ -918,8 +1002,8 @@ ol {
   body:not(.show-preview) .preview {
     display: none;
   }
-  .screen {
-    max-height: 60vh;
+  .preview .app-frame {
+    height: 60vh;
   }
 }
 @media (max-width: 560px) {
