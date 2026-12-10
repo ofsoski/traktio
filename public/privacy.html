@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/configure.css" />
+    <title>Privacy · Traktio</title>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/configure">
+        <img src="/logo.svg" alt="" width="32" height="32" />
+        <h1>Traktio</h1>
+      </a>
+    </header>
+
+    <main class="legal">
+      <h2>Privacy</h2>
+
+      <h3>What this server stores</h3>
+      <p>
+        When you connect Trakt, Traktio stores your Trakt username and user id, the access and refresh tokens Trakt
+        issues, and your rows, added lists and settings.
+      </p>
+      <p>One cookie, <code>uid</code>, keeps you signed in. There are no analytics, ads or trackers.</p>
+
+      <h3>What Traktio does with Trakt</h3>
+      <p>
+        It reads your lists, watchlist, history and ratings to build your rows and title pages. It changes your Trakt
+        data only when you ask: adding to or removing from your watchlist, rating a title, or liking a list you add.
+      </p>
+
+      <h3>Stremio</h3>
+      <p>
+        The addon manager signs you in to Stremio in your browser, which talks to Stremio directly. Your Stremio login
+        never reaches this server. Posters come from images.metahub.space and title details from Stremio's Cinemeta.
+      </p>
+
+      <h3>Deleting your data</h3>
+      <p>
+        <b>Delete my data</b> in Settings revokes Traktio's access to Trakt and deletes everything above. Revoking
+        Traktio from Trakt's connected apps page also stops all access.
+      </p>
+
+      <h3>Contact</h3>
+      <p>Open an issue at <a href="https://github.com/ofsoski/traktio/issues">github.com/ofsoski/traktio</a>.</p>
+    </main>
+  </body>
+</html>

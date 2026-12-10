@@ -1,0 +1,12 @@
+services:
+  traktio:
+    build: .
+    env_file: .env
+    ports:
+      - '7070:7070'
+    volumes:
+      - traktio-data:/data
+    restart: unless-stopped
+
+volumes:
+  traktio-data:

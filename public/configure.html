@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/configure.css" />
+    <title>Traktio</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="/logo.svg" alt="" width="32" height="32" />
+        <h1>Traktio</h1>
+      </div>
+      <div class="tools">
+        <div id="account" class="account" hidden>
+          <span class="user" id="user"></span>
+          <a
+            id="trakt-link"
+            class="icon-btn"
+            target="_blank"
+            rel="noopener"
+            title="Manage lists on Trakt"
+            data-trakt
+          ></a>
+          <button id="refresh" class="icon-btn" title="Refresh lists from Trakt" data-icon="refresh"></button>
+          <button id="logout" class="icon-btn" title="Sign out" data-icon="logout"></button>
+        </div>
+        <button id="theme" class="icon-btn"></button>
+      </div>
+    </header>
+
+    <section id="connect" class="connect" hidden>
+      <div class="pitch">
+        <h2>Trakt lists meet Stremio</h2>
+        <p id="connect-text"></p>
+        <button id="connect-btn" class="primary big"><span data-trakt></span><span>Connect Trakt</span></button>
+        <div id="device" hidden>
+          <p>Enter this code at <a id="device-url" target="_blank" rel="noopener"></a></p>
+          <button id="device-code" class="code" title="Copy code"></button>
+          <p class="waiting">Waiting for approval<span>.</span><span>.</span><span>.</span></p>
+        </div>
+      </div>
+      <div class="art" aria-hidden="true">
+        <div>
+          <b>Up Next <span>- Series</span></b>
+          <div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div>
+          <b>Watchlist <span>- Trakt</span></b>
+          <div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div>
+          <b>A24 Essentials <span>- Trakt</span></b>
+          <div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+      </div>
+    </section>
+
+    <p id="loading">Loading…</p>
+
+    <div id="layout" class="layout" hidden>
+      <section class="editor">
+        <nav class="tabs">
+          <button data-view="rows" aria-pressed="true"><span data-trakt></span>Your lists</button>
+          <button data-view="public" aria-pressed="false"><span data-icon="globe"></span>Public lists</button>
+          <button data-view="stremio" aria-pressed="false"><span class="stremio-mark"></span>Stremio addons</button>
+          <button data-view="settings" aria-pressed="false"><span data-icon="settings"></span>Settings</button>
+        </nav>
+        <button id="preview-toggle" class="preview-toggle" aria-expanded="false">
+          <span data-icon="down"></span><span>Show preview</span>
+        </button>
+
+        <div id="rows-view">
+          <ol id="rows"></ol>
+          <a id="manage" class="manage" target="_blank" rel="noopener"
+            ><span data-trakt></span>Manage your lists on Trakt <span data-icon="external"></span
+          ></a>
+        </div>
+
+        <div id="public-view" hidden>
+          <div class="browse">
+            <div class="segments" role="group" aria-label="Show">
+              <button data-browse="popular" aria-pressed="true">Popular</button>
+              <button data-browse="trending" aria-pressed="false">Trending</button>
+            </div>
+            <select id="list-sort" aria-label="Sort lists">
+              <option value="trakt">Trakt order</option>
+              <option value="likes">Most likes</option>
+              <option value="itemCount">Most titles</option>
+            </select>
+            <input id="list-search" type="search" placeholder="Search lists" aria-label="Search public lists" />
+          </div>
+          <ol id="public-lists"></ol>
+          <p id="public-status" class="hint" aria-live="polite"></p>
+          <button id="public-more" class="ghost" hidden>Show more</button>
+        </div>
+
+        <div id="settings-view" hidden>
+          <ol>
+            <li class="row setting">
+              <span class="setting-name"
+                ><label for="show-ratings">Trakt rating under Genres and Cast</label
+                ><span class="tip"
+                  ><button
+                    type="button"
+                    class="tip-btn"
+                    aria-label="What this does"
+                    aria-describedby="tip-show-ratings"
+                    data-icon="info"
+                  ></button
+                  ><span class="tip-text" id="tip-show-ratings" role="tooltip"
+                    >When you open a movie or show in Stremio, its Trakt score shows under Genres and Cast. Traktio
+                    moves above Cinemeta in your addons so Stremio uses its details.<span class="demo"
+                      ><span class="demo-label">Genres</span><span class="demo-chips"><i>Drama</i><i>Sci-Fi</i></span
+                      ><span class="demo-label">Trakt</span
+                      ><span class="demo-chips"><i class="hit">★ 8.6 · 12k votes</i></span></span
+                    ></span
+                  ></span
+                ></span
+              >
+              <input
+                type="checkbox"
+                role="switch"
+                id="show-ratings"
+                class="switch"
+                data-setting="showRatings"
+                data-above-cinemeta
+              />
+            </li>
+            <li class="row setting">
+              <span class="setting-name"
+                ><label for="stream-actions">Trakt watchlist &amp; ratings in the stream list</label
+                ><span class="tip"
+                  ><button
+                    type="button"
+                    class="tip-btn"
+                    aria-label="What this does"
+                    aria-describedby="tip-stream-actions"
+                    data-icon="info"
+                  ></button
+                  ><span class="tip-text" id="tip-stream-actions" role="tooltip"
+                    >Watchlist and star buttons in the stream list. Works on TV too.<span class="demo"
+                      ><span class="demo-stream"><span>Trakt</span>＋ Add to watchlist</span
+                      ><span class="demo-stream"><span>Trakt</span>★★★★☆</span
+                      ><span class="demo-stream"><span>Trakt</span>★★★★★</span></span
+                    ></span
+                  ></span
+                ></span
+              >
+              <input type="checkbox" role="switch" id="stream-actions" class="switch" data-setting="streamActions" />
+            </li>
+            <li class="row setting">
+              <span class="setting-name"
+                ><label for="title-chips">Trakt watchlist &amp; ratings under Genres and Cast</label
+                ><span class="tip"
+                  ><button
+                    type="button"
+                    class="tip-btn"
+                    aria-label="What this does"
+                    aria-describedby="tip-title-chips"
+                    data-icon="info"
+                  ></button
+                  ><span class="tip-text" id="tip-title-chips" role="tooltip"
+                    >When you open a movie or show in Stremio, add it to your watchlist or rate it from chips under
+                    Genres and Cast. Traktio moves above Cinemeta in your addons so Stremio uses its details.<span
+                      class="demo"
+                      ><span class="demo-label">Rate on Trakt</span
+                      ><span class="demo-chips"><i>★</i><i>★★</i><i>★★★</i><i>★★★★</i></span></span
+                    ></span
+                  ></span
+                ></span
+              >
+              <input
+                type="checkbox"
+                role="switch"
+                id="title-chips"
+                class="switch"
+                data-setting="titleChips"
+                data-above-cinemeta
+              />
+            </li>
+            <li class="row setting">
+              <span class="setting-name">Delete my data</span>
+              <button id="delete-data" class="danger">Delete</button>
+            </li>
+          </ol>
+        </div>
+
+        <div id="stremio-view" hidden>
+          <div id="stremio-connect" class="stremio-connect">
+            <p>Connect Stremio to manage how your addons show.</p>
+            <button id="stremio-link-btn" class="primary"><span class="stremio-mark"></span>Connect Stremio</button>
+            <div id="stremio-link" hidden>
+              <a id="stremio-link-url" class="primary" target="_blank" rel="noopener"
+                ><span class="stremio-mark"></span>Open Stremio to approve</a
+              >
+              <p>Or open <span id="stremio-link-text"></span> on any device signed in to Stremio. Code:</p>
+              <div id="stremio-code" class="code"></div>
+              <p class="waiting">Waiting for approval<span>.</span><span>.</span><span>.</span></p>
+            </div>
+            <p id="stremio-error" class="error"></p>
+            <details>
+              <summary>Use email and password instead</summary>
+              <form id="stremio-login">
+                <input name="email" type="email" placeholder="Stremio email" autocomplete="username" required />
+                <input
+                  name="password"
+                  type="password"
+                  placeholder="Password"
+                  autocomplete="current-password"
+                  required
+                />
+                <button class="primary">Sign in</button>
+              </form>
+            </details>
+          </div>
+
+          <div id="stremio-panel" hidden>
+            <div class="stremio-head">
+              <span class="signed-in"
+                ><span class="stremio-mark"></span>Signed in to Stremio as <b id="stremio-email"></b
+              ></span>
+              <button
+                id="stremio-undo"
+                class="text-btn"
+                title="Put your addons back how they were before your last save"
+                hidden
+              >
+                Restore
+              </button>
+              <button id="stremio-logout" class="icon-btn" title="Disconnect Stremio" data-icon="logout"></button>
+            </div>
+            <ol id="addons"></ol>
+          </div>
+        </div>
+      </section>
+      <aside class="preview">
+        <div class="screen" id="board"></div>
+      </aside>
+    </div>
+
+    <div class="fine">
+      Made by <a href="https://ofsoski.nz" target="_blank" rel="noopener">ofsoski</a> · Traktio uses Trakt but is not
+      endorsed or certified by Trakt. · <a href="/privacy">Privacy</a>
+    </div>
+
+    <footer id="footer" hidden>
+      <div>
+        <span id="status" aria-live="polite"></span>
+        <button id="copy" class="ghost" title="Copy addon URL"><span data-icon="link"></span>Copy link</button>
+        <a id="install" class="ghost" title="Install in Stremio"><span data-icon="download"></span>Install</a>
+        <button id="save" class="save">Save</button>
+      </div>
+    </footer>
+
+    <script src="/stremio.js"></script>
+    <script src="/configure.js"></script>
+  </body>
+</html>
