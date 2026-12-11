@@ -908,11 +908,6 @@ ol {
 .addon-rows li.off {
   color: var(--muted);
 }
-.addon-rows .note {
-  color: var(--muted);
-  font-size: 13px;
-  padding: 4px 0;
-}
 
 .preview {
   position: sticky;
