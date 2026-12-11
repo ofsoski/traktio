@@ -144,6 +144,18 @@ createServer(async (req, res) => {
       reconnect: false,
     });
   }
+  if (url.pathname === '/demo/manifest.json') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    return json({
+      id: 'community.traktio',
+      version: '0.1.0',
+      name: 'Traktio',
+      logo: `http://localhost:${PORT}/logo.png`,
+      resources: ['catalog'],
+      types: ['movie', 'series'],
+      catalogs: rows.filter((r) => r.enabled).map((r) => ({ type: r.type, id: r.id, name: r.name })),
+    });
+  }
   if (url.pathname === '/api/rows') {
     if (req.method === 'PUT') rows = await body(req);
     return json(rows);

@@ -142,16 +142,15 @@
                     data-icon="info"
                   ></button
                   ><span class="tip-text" id="tip-stream-actions" role="tooltip"
-                    >When you open a movie or episode, the stream list gets a Traktio section. Pick an entry like you
-                    would a stream to add the title to your watchlist or rate it. Works on TV too.<span class="demo"
+                    >Adds watchlist and rating options to the stream list. Works on TV too.<span class="demo"
+                      ><span class="demo-stream other"
+                        ><span><b>1080p</b>4.6 GB</span><i></i></span
                       ><span class="demo-label">Traktio</span
-                      ><span class="demo-stream"><span>Trakt</span>＋ Add to watchlist</span
-                      ><span class="demo-stream"><span>Trakt</span>★★★☆☆</span
-                      ><span class="demo-stream"><span>Trakt</span>★★★★★</span></span
-                    ></span
-                  ></span
-                ></span
-              >
+                      ><span class="demo-stream"
+                        ><span><b>Trakt</b>＋ Add to watchlist</span><i></i></span
+                      ><span class="demo-stream"
+                        ><span><b>Trakt</b>★★★☆☆</span><i></i></span></span></span></span
+              ></span>
               <input type="checkbox" role="switch" id="stream-actions" class="switch" data-setting="streamActions" />
             </li>
             <li class="row setting">
@@ -166,9 +165,8 @@
                     data-icon="info"
                   ></button
                   ><span class="tip-text" id="tip-title-chips" role="tooltip"
-                    >When you open a movie or show in Stremio, two rows appear under Genres and Cast: one adds it to
-                    your Trakt watchlist, the other rates it. Traktio moves above Cinemeta in your addons so Stremio
-                    uses its details.<span class="demo"
+                    >Adds watchlist and rating buttons under Genres and Cast. Moves Traktio above Cinemeta.<span
+                      class="demo"
                       ><span class="demo-label">Genres</span><span class="demo-chips"><i>Comedy</i><i>Drama</i></span
                       ><span class="demo-label">Trakt watchlist</span
                       ><span class="demo-chips"><i class="hit">＋ Add to watchlist</i></span
@@ -226,6 +224,7 @@
           </div>
 
           <div id="stremio-panel" hidden>
+            <ol id="addons"></ol>
             <div class="stremio-head">
               <span class="signed-in"
                 ><span class="stremio-mark"></span>Signed in to Stremio as <b id="stremio-email"></b
@@ -238,9 +237,8 @@
               >
                 Restore
               </button>
-              <button id="stremio-logout" class="icon-btn" title="Disconnect Stremio" data-icon="logout"></button>
+              <button id="stremio-logout" class="text-btn">Disconnect</button>
             </div>
-            <ol id="addons"></ol>
           </div>
         </div>
       </section>
