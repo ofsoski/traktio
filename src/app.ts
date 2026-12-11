@@ -391,6 +391,11 @@ const manifestBase = () => ({
   description: 'Trakt lists on your Stremio home screen. Unofficial: not endorsed or certified by Trakt.',
   logo: `${config.baseUrl}/logo.png`,
   types: ['movie', 'series', COMBINED_TYPE],
+  stremioAddonsConfig: {
+    issuer: 'https://stremio-addons.net',
+    signature:
+      'eyJhbGciOiJkaXIiLCJlbmMiOiJBMTI4Q0JDLUhTMjU2In0..pMdHCF9Xl5dqzqQDZSZipw.Qh252ezupiXs1MgKACWwCpSWsYWiooBDAjHTtPeWAk5NMDR9CCJHhjajTIbHr0CXxpIiRSMalkXZrrXrMy3bnYqYQu_Nqe7LkVjGSabgcx3drWFR_lvEf4QC-Y_6B4YQ.mk8S15uyNEfzO-DRHGeWVA',
+  },
 });
 
 app.get('/manifest.json', cors(), (c) =>
