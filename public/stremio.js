@@ -309,7 +309,7 @@ function addonRow(addon, index) {
 
   const controls = el.querySelector('.controls');
   controls.append(
-    (boardCats.length || ours) && !addon.removed
+    boardCats.length && !ours && !addon.removed
       ? button({
           iconName: expanded ? 'up' : 'down',
           title: expanded ? 'Hide rows' : 'Show rows',
@@ -336,40 +336,31 @@ function addonRow(addon, index) {
     moveButtons(key, index, moveAddon),
   );
 
-  if (expanded) {
+  if (expanded && !ours) {
     const list = document.createElement('ul');
     list.className = 'addon-rows';
-    if (ours) {
-      list.append(
-        Object.assign(document.createElement('li'), {
-          className: 'note',
-          textContent: 'Your Trakt lists. Edit them in the Trakt lists tab.',
-        }),
-      );
-    } else {
-      list.append(
-        ...boardCats.map((cat) => {
-          const visible = shownKeys.has(catalogKey(cat));
-          const item = document.createElement('li');
-          item.className = visible ? '' : 'off';
-          item.append(
-            Object.assign(document.createElement('span'), {
-              textContent: `${catalogName(addon, cat)} - ${typeLabel(cat.type)}`,
-            }),
-            button({
-              iconName: visible ? 'eye' : 'eyeOff',
-              title: visible ? 'Hide row' : 'Show row',
-              focusKey: `catalog:${key}:${catalogKey(cat)}`,
-              onclick: () => {
-                setCatalogVisible(addon, cat, !visible);
-                change();
-              },
-            }),
-          );
-          return item;
-        }),
-      );
-    }
+    list.append(
+      ...boardCats.map((cat) => {
+        const visible = shownKeys.has(catalogKey(cat));
+        const item = document.createElement('li');
+        item.className = visible ? '' : 'off';
+        item.append(
+          Object.assign(document.createElement('span'), {
+            textContent: `${catalogName(addon, cat)} - ${typeLabel(cat.type)}`,
+          }),
+          button({
+            iconName: visible ? 'eye' : 'eyeOff',
+            title: visible ? 'Hide row' : 'Show row',
+            focusKey: `catalog:${key}:${catalogKey(cat)}`,
+            onclick: () => {
+              setCatalogVisible(addon, cat, !visible);
+              change();
+            },
+          }),
+        );
+        return item;
+      }),
+    );
     el.append(list);
   }
 
