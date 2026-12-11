@@ -78,6 +78,7 @@ test('the public manifest asks Stremio to configure before installing', async ()
   assert.equal(manifest.id, 'community.traktio');
   assert.deepEqual(manifest.catalogs, []);
   assert.deepEqual(manifest.behaviorHints, { configurable: true, configurationRequired: true });
+  assert.equal(manifest.stremioAddonsConfig.issuer, 'https://stremio-addons.net');
 });
 
 test('manifest lists enabled rows and the resources settings turn on', async () => {
