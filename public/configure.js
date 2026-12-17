@@ -530,6 +530,23 @@ function limitsTip() {
   return tip;
 }
 
+function groupButton(kept) {
+  const b = button({
+    iconName: 'group',
+    title: 'Move shown lists to the top',
+    focusKey: 'bulk:group',
+    onclick: () => {
+      lists = shownFirst();
+      change();
+      $('status').textContent = 'Moved shown lists to the top.';
+    },
+  });
+  b.className = 'select-text group';
+  b.append(Object.assign(document.createElement('span'), { textContent: 'Group' }));
+  b.disabled = kept.findLastIndex(isOn) < kept.filter(isOn).length;
+  return b;
+}
+
 function renderSelectBar() {
   const bar = $('select-bar');
   const text = (label, focusKey, onclick) =>
@@ -548,17 +565,17 @@ function renderSelectBar() {
   };
   const action = (iconName, title, onclick, enabled = group.length) =>
     Object.assign(button({ iconName, title, focusKey: `bulk:${iconName}`, onclick }), { disabled: !enabled });
+  const count = Object.assign(document.createElement('span'), { className: 'select-count' });
+  count.append(String(group.length), Object.assign(document.createElement('span'), { textContent: ' selected' }));
   bar.replaceChildren(
     text(all ? 'None' : 'All', 'select-all', () => {
       selected.clear();
       if (!all) for (const list of kept) selected.add(list.id);
       render();
     }),
-    Object.assign(document.createElement('span'), {
-      className: 'select-count',
-      textContent: `${group.length} selected`,
-    }),
+    count,
     ...(removable.length < group.length ? [limitsTip()] : []),
+    groupButton(kept),
     Object.assign(
       action('toTop', 'Move to top', () => moveLists(group, kept[0])),
       { className: 'icon-btn touch' },
@@ -685,8 +702,6 @@ function render() {
   $('rows').classList.toggle('selecting', selecting);
   renderSelectBar();
   $('undo').hidden = !history.length;
-  const visible = kept.map(isOn);
-  $('group').hidden = visible.lastIndexOf(true) < visible.filter(Boolean).length;
   $('restore').hidden = !removed;
   $('restore').textContent = `Restore ${removed} removed list${removed > 1 ? 's' : ''}`;
   renderStremio();
@@ -1191,7 +1206,7 @@ async function connect() {
 }
 
 function showView(view) {
-  $('rows-view').hidden = $('list-tools').hidden = view !== 'rows';
+  $('rows-view').hidden = $('select').hidden = view !== 'rows';
   $('public-view').hidden = view !== 'public';
   if (view === 'public' && !browse.loaded) {
     browse.loaded = true;
@@ -1297,11 +1312,6 @@ async function init() {
   setupInstall();
   $('save').onclick = save;
   $('restore').onclick = restoreLists;
-  $('group').onclick = () => {
-    lists = shownFirst();
-    change();
-    $('status').textContent = 'Moved shown lists to the top.';
-  };
   $('undo').onclick = undo;
   $('select').onclick = () => setSelecting(true);
   for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => showView(b.dataset.view);

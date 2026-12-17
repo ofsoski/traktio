@@ -440,12 +440,13 @@ h1 {
   gap: 22px;
   border-bottom: 1px solid var(--line);
 }
-.list-tools {
-  display: flex;
-  gap: 14px;
-  margin-left: auto;
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .tabs .select {
+  margin-left: auto;
   font-size: 13px;
 }
 .editor ol {
@@ -1398,7 +1399,11 @@ body.dirty .save {
   .tabs button {
     flex: none;
   }
-  .list-tools {
+  .group span,
+  .select-count span {
+    display: none;
+  }
+  .tabs .select {
     position: sticky;
     right: 0;
     padding: 0 8px 0 12px;
