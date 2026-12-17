@@ -44,7 +44,7 @@ import {
   traktFor,
   traktPost,
 } from './trakt.ts';
-import { DEFAULT_SETTINGS, type Row, type Settings, type StremioType } from './types.ts';
+import { DEFAULT_SETTINGS, type PublicList, type Row, type Settings, type StremioType } from './types.ts';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const CACHE_TTL_MS = 15 * 60 * 1000;
@@ -308,7 +308,13 @@ app.put('/api/rows', bodyLimit({ maxSize: 256 * 1024 }), async (c) => {
   if (!user) return c.json({ error: 'Not connected' }, 401);
   const body: unknown = await c.req.json().catch(() => undefined);
   if (!Array.isArray(body)) return c.json({ error: 'Expected an array of rows' }, 400);
-  const rows = mergeRows(body, await availableRows(user));
+  let rows = mergeRows(body, await availableRows(user));
+  const removed = new Set(rows.filter((row) => row.removed).map((row) => row.id));
+  const keep = (list: PublicList) => !removed.has(`list.${list.user}.${list.id}`);
+  if (!user.lists.every(keep)) {
+    rows = mergeRows(rows, await availableRows({ ...user, lists: user.lists.filter(keep) }, true));
+    saveLists(user.id, (getUser(user.id)?.lists ?? []).filter(keep));
+  }
   saveRows(user.id, rows);
   return c.json(rows);
 });

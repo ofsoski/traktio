@@ -2,6 +2,7 @@ import { listPath, titleWithOwner, toRef, type TraktList } from './publicLists.t
 import { TraktError, type Trakt } from './trakt.ts';
 import {
   HIDEABLE,
+  REMOVABLE,
   SORT_KEYS,
   SORTABLE,
   type PublicList,
@@ -154,6 +155,7 @@ export function mergeRows(saved: unknown[], discovered: Row[]): Row[] {
       name: typeof row.name === 'string' && row.name.trim() ? row.name.trim().slice(0, 100) : base.name,
       enabled: typeof row.enabled === 'boolean' ? row.enabled : base.enabled,
       ...rowOptions(base, row),
+      ...(row.removed && REMOVABLE.includes(base.source.kind) ? { removed: true, enabled: false } : {}),
     });
   }
   return [...kept.values(), ...discovered.filter((row) => !kept.has(key(row)))];

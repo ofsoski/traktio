@@ -397,3 +397,45 @@ test('only a refused token asks the user to reconnect, not a Trakt outage', asyn
   assert.equal(await reconnect('outage', 503), false);
   assert.equal(await reconnect('refused', 400), true);
 });
+
+test('smart, liked and personal lists can be removed and restored; built-in rows cannot', () => {
+  const smart = row('smart.x', { source: { kind: 'smart', slug: 'x' } });
+  const discovered = [row('watchlist'), smart];
+  const saved = mergeRows(
+    discovered.map((r) => ({ ...r, removed: true })),
+    discovered,
+  );
+  assert.deepEqual(
+    saved.map((r) => [r.id, r.enabled, r.removed]),
+    [
+      ['watchlist', true, undefined],
+      ['smart.x', false, true],
+    ],
+  );
+  const restored = mergeRows([{ ...saved[1], removed: false }], discovered);
+  assert.equal(restored[0].removed, undefined);
+});
+
+test('saving a removed public list drops it, unless Trakt still lists it as liked', async () => {
+  let liked = false;
+  const fetchMock = mock.method(globalThis, 'fetch', async (url: string) => {
+    const { pathname } = new URL(String(url));
+    if (pathname === '/users/gary/lists/66') return Response.json(listJson('Gone', 'gary', 66));
+    if (pathname === '/users/likes/lists') return Response.json(liked ? [{ list: listJson('Gone', 'gary', 66) }] : []);
+    return Response.json([]);
+  });
+  const removeAndSave = async () => {
+    await api('/api/public-lists', 'POST', { user: 'gary', id: '66' });
+    const rows: Row[] = await (await api('/api/rows')).json();
+    const body = rows.map((r) => (r.id === 'list.gary.66' ? { ...r, removed: true } : r));
+    const saved: Row[] = await (await api('/api/rows', 'PUT', body)).json();
+    assert.deepEqual(getUser(user.id)?.lists, []);
+    return saved.filter((r) => r.id === 'list.gary.66');
+  };
+  assert.deepEqual(await removeAndSave(), []);
+  liked = true;
+  assert.ok((await removeAndSave()).every((r) => r.removed && !r.enabled));
+  const reloaded: Row[] = await (await api('/api/rows')).json();
+  assert.ok(reloaded.find((r) => r.id === 'list.gary.66')?.removed);
+  fetchMock.mock.restore();
+});

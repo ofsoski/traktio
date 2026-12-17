@@ -65,6 +65,7 @@ const SORTS_BY_KIND = {
   favorites: ['rank', 'added', 'released', 'title'],
 };
 const HIDEABLE = ['smart', 'list', 'watchlist', 'favorites', 'collection', 'recommendations', 'trending', 'popular'];
+const REMOVABLE = ['smart', 'list'];
 const LAYOUTS = {
   all: { label: 'Movies & shows', types: ['all'] },
   split: { label: 'Separate rows', types: ['movie', 'series'] },
@@ -246,6 +247,7 @@ function toLists(rows) {
         source: row.source,
         sort: row.sort,
         hideWatched: row.hideWatched,
+        removed: row.removed,
         types: {},
       });
     }
@@ -263,6 +265,7 @@ function toRows() {
       source: list.source,
       sort: list.sort,
       hideWatched: list.hideWatched,
+      removed: list.removed,
       enabled,
     })),
   );
@@ -275,7 +278,10 @@ function setLists(rows) {
 }
 
 const isOn = (list) => Object.values(list.types).some(Boolean);
-const shownFirst = (all) => [...all.filter(isOn), ...all.filter((list) => !isOn(list))];
+const shownFirst = (all) => {
+  const kept = all.filter((list) => !list.removed);
+  return [...kept.filter(isOn), ...kept.filter((list) => !isOn(list)), ...all.filter((list) => list.removed)];
+};
 const layoutsFor = (list) => Object.keys(LAYOUTS).filter((key) => LAYOUTS[key].types.every((t) => t in list.types));
 
 function layoutOf(types = {}) {
@@ -404,11 +410,23 @@ function optionsMenu(list) {
 
 function moveList(from, to) {
   const shown = lists.filter(isOn).length;
-  const [first, last] = isOn(lists[from]) ? [0, shown - 1] : [shown, lists.length - 1];
+  const [first, last] = isOn(lists[from]) ? [0, shown - 1] : [shown, lists.filter((list) => !list.removed).length - 1];
   to = Math.min(last, Math.max(first, to));
   if (from === to) return;
   const [list] = lists.splice(from, 1);
   lists.splice(to, 0, list);
+  change();
+}
+
+function removeList(list) {
+  if (isOn(list)) setVisible(list, false);
+  list.removed = true;
+  change();
+  $('status').textContent = `Removed “${list.name}”. Save to update Stremio.`;
+}
+
+function restoreLists() {
+  for (const list of lists) list.removed = undefined;
   change();
 }
 
@@ -434,6 +452,16 @@ function listRow(list, index, number) {
   };
 
   el.querySelector('.controls').append(
+    ...(REMOVABLE.includes(list.source.kind)
+      ? [
+          button({
+            iconName: 'trash',
+            title: 'Remove from Traktio (stays on Trakt)',
+            focusKey: `remove:${list.id}`,
+            onclick: () => removeList(list),
+          }),
+        ]
+      : []),
     optionsMenu(list),
     button({
       iconName: on ? 'eye' : 'eyeOff',
@@ -482,7 +510,11 @@ function render() {
   const active = document.activeElement;
   const focused = active?.matches(':focus-visible') ? active.dataset.focus : undefined;
   let number = 0;
-  $('rows').replaceChildren(...lists.map((list, i) => listRow(list, i, isOn(list) ? ++number : 0)));
+  const kept = lists.filter((list) => !list.removed);
+  const removed = lists.length - kept.length;
+  $('rows').replaceChildren(...kept.map((list, i) => listRow(list, i, isOn(list) ? ++number : 0)));
+  $('restore').hidden = !removed;
+  $('restore').textContent = `Restore ${removed} removed list${removed > 1 ? 's' : ''}`;
   renderStremio();
   renderBoard();
   if (focused) document.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
@@ -640,8 +672,11 @@ function setOpen(key) {
   if (key) updateRow(key);
 }
 
+const findPublic = ({ user, id }) => lists.find((list) => list.id === `list.${user}.${id}`);
+
 function setPublicVisible({ user, id }, visible) {
-  const list = lists.find((l) => l.id === `list.${user}.${id}`);
+  const list = findPublic({ user, id });
+  if (list) list.removed = visible ? undefined : true;
   if (list && isOn(list) !== visible) setVisible(list, visible);
   change();
 }
@@ -659,9 +694,9 @@ async function addPublic(list, like) {
   }
   list.added = true;
   setOpen(null);
-  updateRow(listKey(list));
   await refresh();
   setPublicVisible(list, true);
+  updateRow(listKey(list));
   $('status').textContent = `Added “${list.name}”${like ? ' and liked it on Trakt' : ''}. Save to show it in Stremio.`;
 }
 
@@ -675,9 +710,9 @@ async function removePublic(list) {
     return;
   }
   list.added = false;
-  updateRow(listKey(list));
   await refresh();
   setPublicVisible(list, false);
+  updateRow(listKey(list));
   $('status').textContent = `Removed “${list.name}”. Save to update Stremio.`;
 }
 
@@ -726,7 +761,8 @@ function publicRow(list) {
   el.querySelector('.list-info span').textContent =
     `${list.user === 'null' ? '' : `${list.user} · `}${list.itemCount.toLocaleString('en')} titles · ${compact.format(list.likes)} likes`;
   const controls = el.querySelector('.controls');
-  if (list.added) {
+  const inTraktio = findPublic(list);
+  if (list.added && inTraktio && !inTraktio.removed) {
     const remove = Object.assign(document.createElement('button'), { className: 'text-btn', textContent: 'Remove' });
     remove.onclick = () => removePublic(list);
     controls.append(
@@ -944,7 +980,7 @@ function showView(view) {
   if (view === 'public' && !browse.loaded) {
     browse.loaded = true;
     loadPublic({ reset: true });
-  }
+  } else if (view === 'public') renderPublic();
   $('stremio-view').hidden = view !== 'stremio';
   $('settings-view').hidden = view !== 'settings';
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view);
@@ -1038,6 +1074,7 @@ async function init() {
   };
   setupInstall();
   $('save').onclick = save;
+  $('restore').onclick = restoreLists;
   for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => showView(b.dataset.view);
   $('preview-toggle').onclick = togglePreview;
   setupPublic();
