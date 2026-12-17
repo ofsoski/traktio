@@ -191,7 +191,7 @@ export async function traktFor(user: User): Promise<Trakt> {
   return <T>(path: string) => get<T>(path, token);
 }
 
-/** Writes to the user's Trakt account; only the watchlist and rating buttons use this. */
+/** Writes to the user's Trakt account; the watchlist and rating buttons and adding a public list use this. */
 export async function traktPost(user: User, path: string, body: unknown): Promise<void> {
   await post(path, body, await accessToken(user));
 }

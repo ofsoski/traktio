@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { app } from '../src/app.ts';
-import { getUser, saveRows, upsertUser } from '../src/db.ts';
+import { getUser, saveLists, saveRows, upsertUser } from '../src/db.ts';
 import { mergeRows } from '../src/rows.ts';
 import type { Row } from '../src/types.ts';
 
@@ -230,7 +230,6 @@ test('public lists show posters and come from the cache the second time', async 
       name: 'A24',
       itemCount: 40,
       likes: 1200,
-      added: false,
       posters: ['tt1', 'tt2'].map((id) => `https://images.metahub.space/poster/medium/${id}/img`),
     },
   ]);
@@ -281,20 +280,20 @@ test('a list is still added when Trakt refuses the like', async () => {
   const fetchMock = mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) =>
     init?.method === 'POST' ? new Response('', { status: 422 }) : Response.json(listJson('Mine', 'tester', 33)),
   );
-  assert.equal((await api('/api/public-lists', 'POST', { user: 'tester', id: '33', like: true })).status, 204);
+  assert.equal((await api('/api/public-lists', 'POST', { user: 'tester', id: '33' })).status, 204);
   const rows = await (await api('/api/rows')).json();
   assert.ok(rows.some((r: Row) => r.id === 'list.tester.33'));
-  assert.equal((await api('/api/public-lists/tester/33', 'DELETE')).status, 204);
+  saveLists(user.id, []);
   fetchMock.mock.restore();
 });
 
-test('adding a public list makes it a row, and likes it on Trakt only when asked', async () => {
+test('adding a public list makes it a row and likes it on Trakt', async () => {
   const likes: string[] = [];
   const fetchMock = traktStub(likes);
   assert.equal((await api('/api/public-lists', 'POST', { user: '../x', id: '11' })).status, 400);
   assert.equal((await api('/api/public-lists', 'POST', { user: 'gone', id: '9' })).status, 404);
-  assert.equal((await api('/api/public-lists', 'POST', { user: 'gary', id: '11', like: false })).status, 204);
-  assert.deepEqual(likes, []);
+  assert.equal((await api('/api/public-lists', 'POST', { user: 'gary', id: '11' })).status, 204);
+  assert.deepEqual(likes, ['/users/gary/lists/11/like']);
   const rows = await (await api('/api/rows')).json();
   const added = rows.filter((r: Row) => r.id === 'list.gary.11');
   assert.deepEqual(
@@ -305,15 +304,7 @@ test('adding a public list makes it a row, and likes it on Trakt only when asked
       ['series', false, 'A24 (gary)'],
     ],
   );
-  const browse = await (await api('/api/public-lists?kind=popular')).json();
-  assert.equal(browse.lists[0].added, true);
-
-  await api('/api/public-lists', 'POST', { user: 'gary', id: '11', like: true });
-  assert.deepEqual(likes, ['/users/gary/lists/11/like']);
-
-  assert.equal((await api('/api/public-lists/gary/11', 'DELETE')).status, 204);
-  const after = await (await api('/api/rows')).json();
-  assert.ok(!after.some((r: Row) => r.id === 'list.gary.11'));
+  saveLists(user.id, []);
   fetchMock.mock.restore();
 });
 
@@ -330,10 +321,8 @@ test('a list whose owner has no Trakt slug can be previewed, added, liked and se
       return Response.json([{ movie: { title: 'One', ids: { imdb: 'tt1' } } }]);
     return Response.json([]);
   });
-  const browse = async () => (await (await api('/api/public-lists?kind=trending')).json()).lists[0];
-  const card = await browse();
-  assert.equal((await api('/api/public-lists', 'POST', { user: card.user, id: card.id, like: true })).status, 204);
-  assert.equal((await browse()).added, true);
+  const [card] = (await (await api('/api/public-lists?kind=trending')).json()).lists;
+  assert.equal((await api('/api/public-lists', 'POST', { user: card.user, id: card.id })).status, 204);
 
   const rows: Row[] = await (await api('/api/rows')).json();
   const added = rows.find((r) => r.source.kind === 'list' && r.source.id === '44');
@@ -350,8 +339,7 @@ test('a list whose owner has no Trakt slug can be previewed, added, liked and se
       'GET /lists/44/items/movie,show/rank/asc',
     ],
   );
-  assert.equal((await api(`/api/public-lists/${card.user}/44`, 'DELETE')).status, 204);
-  assert.equal((await browse()).added, false);
+  saveLists(user.id, []);
   fetchMock.mock.restore();
 });
 
@@ -379,7 +367,7 @@ test('lists added at the same time are all kept, each once', async () => {
       .sort(),
     ['gary/55', 'gary/56'],
   );
-  for (const id of ['55', '56']) await api(`/api/public-lists/gary/${id}`, 'DELETE');
+  saveLists(user.id, []);
   fetchMock.mock.restore();
 });
 
@@ -409,33 +397,31 @@ test('smart, liked and personal lists can be removed and restored; built-in rows
     saved.map((r) => [r.id, r.enabled, r.removed]),
     [
       ['watchlist', true, undefined],
-      ['smart.x', false, true],
+      ['smart.x', true, true],
     ],
   );
   const restored = mergeRows([{ ...saved[1], removed: false }], discovered);
-  assert.equal(restored[0].removed, undefined);
+  assert.deepEqual([restored[0].enabled, restored[0].removed], [true, undefined]);
 });
 
-test('saving a removed public list drops it, unless Trakt still lists it as liked', async () => {
-  let liked = false;
-  const fetchMock = mock.method(globalThis, 'fetch', async (url: string) => {
-    const { pathname } = new URL(String(url));
-    if (pathname === '/users/gary/lists/66') return Response.json(listJson('Gone', 'gary', 66));
-    if (pathname === '/users/likes/lists') return Response.json(liked ? [{ list: listJson('Gone', 'gary', 66) }] : []);
-    return Response.json([]);
-  });
-  const removeAndSave = async () => {
-    await api('/api/public-lists', 'POST', { user: 'gary', id: '66' });
+test('a removed public list leaves Stremio on save and can be restored as it was', async () => {
+  const fetchMock = mock.method(globalThis, 'fetch', async (url: string) =>
+    Response.json(new URL(String(url)).pathname === '/users/gary/lists/66' ? listJson('Gone', 'gary', 66) : []),
+  );
+  const setRemoved = async (removed: boolean) => {
     const rows: Row[] = await (await api('/api/rows')).json();
-    const body = rows.map((r) => (r.id === 'list.gary.66' ? { ...r, removed: true } : r));
-    const saved: Row[] = await (await api('/api/rows', 'PUT', body)).json();
-    assert.deepEqual(getUser(user.id)?.lists, []);
-    return saved.filter((r) => r.id === 'list.gary.66');
+    await api(
+      '/api/rows',
+      'PUT',
+      rows.map((r) => (r.id === 'list.gary.66' ? { ...r, removed } : r)),
+    );
+    const { catalogs } = await (await app.request(`/${user.id}/manifest.json`)).json();
+    return catalogs.some((c: { id: string }) => c.id === 'list.gary.66');
   };
-  assert.deepEqual(await removeAndSave(), []);
-  liked = true;
-  assert.ok((await removeAndSave()).every((r) => r.removed && !r.enabled));
-  const reloaded: Row[] = await (await api('/api/rows')).json();
-  assert.ok(reloaded.find((r) => r.id === 'list.gary.66')?.removed);
+  await api('/api/public-lists', 'POST', { user: 'gary', id: '66' });
+  assert.equal(await setRemoved(false), true);
+  assert.equal(await setRemoved(true), false);
+  assert.equal(await setRemoved(false), true);
+  saveLists(user.id, []);
   fetchMock.mock.restore();
 });

@@ -1238,28 +1238,6 @@ body.dirty .save {
   color: var(--muted);
   font-size: 13px;
 }
-.confirm {
-  grid-column: 1 / -1;
-  padding-left: calc(4 * 26px + 3 * 3px + 14px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  padding-top: 4px;
-  animation: enter 0.2s ease-out both;
-}
-.confirm .like {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-}
-.confirm .actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-left: auto;
-}
 .hint {
   color: var(--muted);
   font-size: 13px;
@@ -1287,9 +1265,6 @@ body.dirty .save {
   }
   #list-search {
     flex-basis: 100%;
-  }
-  .confirm {
-    padding-left: 0;
   }
   .list-info span {
     white-space: normal;

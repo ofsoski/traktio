@@ -155,7 +155,7 @@ export function mergeRows(saved: unknown[], discovered: Row[]): Row[] {
       name: typeof row.name === 'string' && row.name.trim() ? row.name.trim().slice(0, 100) : base.name,
       enabled: typeof row.enabled === 'boolean' ? row.enabled : base.enabled,
       ...rowOptions(base, row),
-      ...(row.removed && REMOVABLE.includes(base.source.kind) ? { removed: true, enabled: false } : {}),
+      ...(row.removed && REMOVABLE.includes(base.source.kind) ? { removed: true } : {}),
     });
   }
   return [...kept.values(), ...discovered.filter((row) => !kept.has(key(row)))];

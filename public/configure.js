@@ -86,7 +86,6 @@ const browse = {
   query: '',
   page: 0,
   lists: [],
-  open: null,
   expanded: null,
   sort: 'trakt',
   done: false,
@@ -277,7 +276,7 @@ function setLists(rows) {
   for (const list of lists) list.lastTypes = lastTypes.get(list.id);
 }
 
-const isOn = (list) => Object.values(list.types).some(Boolean);
+const isOn = (list) => !list.removed && Object.values(list.types).some(Boolean);
 const shownFirst = (all) => {
   const kept = all.filter((list) => !list.removed);
   return [...kept.filter(isOn), ...kept.filter((list) => !isOn(list)), ...all.filter((list) => list.removed)];
@@ -419,7 +418,6 @@ function moveList(from, to) {
 }
 
 function removeList(list) {
-  if (isOn(list)) setVisible(list, false);
   list.removed = true;
   change();
   $('status').textContent = `Removed “${list.name}”. Save to update Stremio.`;
@@ -495,7 +493,7 @@ function boardRow(row) {
 
 function renderBoard() {
   const ours = toRows()
-    .filter((row) => row.enabled)
+    .filter((row) => row.enabled && !row.removed)
     .map(boardRow);
   if (!stremio.addons) return $('board').replaceChildren(...ours);
   $('board').replaceChildren(
@@ -629,7 +627,7 @@ async function loadPublic({ reset = false } = {}) {
   } catch (err) {
     if (token !== browse.token) return;
     if (reset) {
-      Object.assign(browse, { lists: [], open: null });
+      browse.lists = [];
       renderPublic();
     }
     $('public-status').textContent = `Couldn’t load lists: ${err.message}`;
@@ -637,7 +635,7 @@ async function loadPublic({ reset = false } = {}) {
     return;
   }
   if (token !== browse.token) return;
-  if (reset) Object.assign(browse, { lists: [], open: null });
+  if (reset) browse.lists = [];
   browse.page = page;
   browse.done = lists.length < BROWSE_PAGE_SIZE;
   const known = new Set(browse.lists.map(listKey));
@@ -665,71 +663,29 @@ function updateRow(key) {
   if (list && el) el.replaceWith(publicRow(list));
 }
 
-function setOpen(key) {
-  const previous = browse.open;
-  browse.open = key;
-  if (previous) updateRow(previous);
-  if (key) updateRow(key);
-}
-
 const findPublic = ({ user, id }) => lists.find((list) => list.id === `list.${user}.${id}`);
 
-function setPublicVisible({ user, id }, visible) {
-  const list = findPublic({ user, id });
-  if (list) list.removed = visible ? undefined : true;
-  if (list && isOn(list) !== visible) setVisible(list, visible);
-  change();
-}
-
-async function addPublic(list, like) {
+async function addPublic(list) {
   try {
     await fetchJson('/api/public-lists', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user: list.user, id: list.id, like }),
+      body: JSON.stringify({ user: list.user, id: list.id }),
     });
   } catch (err) {
     $('status').textContent = `Couldn’t add “${list.name}”: ${err.message}`;
+    updateRow(listKey(list));
     return;
   }
-  list.added = true;
-  setOpen(null);
   await refresh();
-  setPublicVisible(list, true);
-  updateRow(listKey(list));
-  $('status').textContent = `Added “${list.name}”${like ? ' and liked it on Trakt' : ''}. Save to show it in Stremio.`;
-}
-
-async function removePublic(list) {
-  try {
-    await fetchJson(`/api/public-lists/${encodeURIComponent(list.user)}/${encodeURIComponent(list.id)}`, {
-      method: 'DELETE',
-    });
-  } catch (err) {
-    $('status').textContent = `Couldn’t remove “${list.name}”: ${err.message}`;
-    return;
+  const added = findPublic(list);
+  if (added) {
+    added.removed = undefined;
+    if (!isOn(added)) setVisible(added, true);
   }
-  list.added = false;
-  await refresh();
-  setPublicVisible(list, false);
+  change();
   updateRow(listKey(list));
-  $('status').textContent = `Removed “${list.name}”. Save to update Stremio.`;
-}
-
-function confirmAdd(list) {
-  const el = document.createElement('div');
-  el.className = 'confirm';
-  el.innerHTML = `
-    <label class="like"><input type="checkbox" role="switch" class="switch"> Also like it on Trakt</label>
-    <span class="hint">Shows on your Trakt profile.</span>
-    <div class="actions"><button class="text-btn">Cancel</button><button class="primary">Add list</button></div>`;
-  const [cancel, add] = el.querySelectorAll('button');
-  cancel.onclick = () => setOpen(null);
-  add.onclick = () => {
-    add.disabled = true;
-    addPublic(list, el.querySelector('input').checked);
-  };
-  return el;
+  $('status').textContent = `Added “${list.name}”. Save to show it in Stremio.`;
 }
 
 function publicRow(list) {
@@ -761,19 +717,26 @@ function publicRow(list) {
   el.querySelector('.list-info span').textContent =
     `${list.user === 'null' ? '' : `${list.user} · `}${list.itemCount.toLocaleString('en')} titles · ${compact.format(list.likes)} likes`;
   const controls = el.querySelector('.controls');
-  const inTraktio = findPublic(list);
-  if (list.added && inTraktio && !inTraktio.removed) {
+  const added = findPublic(list);
+  if (added && !added.removed) {
     const remove = Object.assign(document.createElement('button'), { className: 'text-btn', textContent: 'Remove' });
-    remove.onclick = () => removePublic(list);
+    remove.onclick = () => {
+      removeList(added);
+      updateRow(listKey(list));
+    };
     controls.append(
       Object.assign(document.createElement('span'), { className: 'added', textContent: 'Added' }),
       remove,
     );
-  } else if (browse.open !== listKey(list)) {
-    const add = Object.assign(document.createElement('button'), { className: 'ghost', textContent: 'Add' });
+  } else {
+    const add = Object.assign(document.createElement('button'), {
+      className: 'ghost',
+      textContent: 'Add',
+      title: 'Adds it here and likes it on Trakt',
+    });
     add.onclick = () => {
-      setOpen(listKey(list));
-      document.querySelector('#public-lists .confirm .primary')?.focus();
+      add.disabled = true;
+      addPublic(list);
     };
     controls.append(add);
   }
@@ -785,7 +748,6 @@ function publicRow(list) {
       cachedPosters(`/api/public-lists/${encodeURIComponent(list.user)}/${encodeURIComponent(list.id)}`),
     );
   }
-  if (browse.open === listKey(list)) el.append(confirmAdd(list));
   return el;
 }
 
