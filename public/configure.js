@@ -31,6 +31,7 @@ const ICONS = {
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   warning:
     '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   heart:
     '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
   restore: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
@@ -275,15 +276,11 @@ function toRows() {
 
 function setLists(rows) {
   const lastTypes = new Map(lists.map((list) => [list.id, list.lastTypes]));
-  lists = shownFirst(toLists(rows));
+  lists = toLists(rows);
   for (const list of lists) list.lastTypes = lastTypes.get(list.id);
 }
 
 const isOn = (list) => !list.removed && Object.values(list.types).some(Boolean);
-const shownFirst = (all) => {
-  const kept = all.filter((list) => !list.removed);
-  return [...kept.filter(isOn), ...kept.filter((list) => !isOn(list)), ...all.filter((list) => list.removed)];
-};
 const layoutsFor = (list) => Object.keys(LAYOUTS).filter((key) => LAYOUTS[key].types.every((t) => t in list.types));
 
 function layoutOf(types = {}) {
@@ -425,12 +422,10 @@ function optionsMenu(list) {
 }
 
 function moveList(from, to) {
-  const shown = lists.filter(isOn).length;
-  const [first, last] = isOn(lists[from]) ? [0, shown - 1] : [shown, lists.filter((list) => !list.removed).length - 1];
-  to = Math.min(last, Math.max(first, to));
-  if (from === to) return;
-  const [list] = lists.splice(from, 1);
-  lists.splice(to, 0, list);
+  const kept = lists.filter((list) => !list.removed);
+  if (to < 0 || to >= kept.length || from === to) return;
+  lists.splice(lists.indexOf(kept[from]), 1);
+  lists.splice(lists.indexOf(kept[to]) + (to > from ? 1 : 0), 0, kept[from]);
   change();
 }
 
@@ -532,7 +527,6 @@ function markUnsaved() {
 }
 
 function change() {
-  lists = shownFirst(lists);
   markUnsaved();
   render();
 }
@@ -684,8 +678,13 @@ async function addPublic(list) {
     updateRow(listKey(list));
     return;
   }
+  const known = findPublic(list);
   await refresh();
   const added = findPublic(list);
+  if (added && !known) {
+    lists.splice(lists.indexOf(added), 1);
+    lists.splice(lists.findLastIndex(isOn) + 1, 0, added);
+  }
   if (added) {
     added.removed = undefined;
     if (!isOn(added)) setVisible(added, true);
@@ -754,21 +753,26 @@ function publicRow(list) {
   const controls = el.querySelector('.controls');
   const added = findPublic(list);
   if (added && !added.removed) {
-    const remove = Object.assign(document.createElement('button'), { className: 'text-btn', textContent: 'Remove' });
-    remove.onclick = () => {
-      removeList(added);
-      updateRow(listKey(list));
-    };
-    controls.append(likeButton(list, added), remove);
+    controls.append(
+      likeButton(list, added),
+      button({
+        iconName: 'trash',
+        title: 'Remove list',
+        onclick: () => {
+          removeList(added);
+          updateRow(listKey(list));
+        },
+      }),
+    );
   } else {
-    const add = Object.assign(document.createElement('button'), {
-      className: 'ghost',
-      textContent: 'Add',
+    const add = button({
+      iconName: 'plus',
+      title: 'Add list',
+      onclick: () => {
+        add.disabled = true;
+        addPublic(list);
+      },
     });
-    add.onclick = () => {
-      add.disabled = true;
-      addPublic(list);
-    };
     controls.append(add);
   }
   if (expanded) {

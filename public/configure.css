@@ -1234,6 +1234,12 @@ body.dirty .save {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.row.public .icon-btn {
+  border: 1px solid var(--line);
+}
+.row.public .icon-btn:only-child {
+  color: var(--text);
+}
 .like {
   display: inline-flex;
   align-items: center;
