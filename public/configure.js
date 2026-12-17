@@ -524,7 +524,7 @@ function limitsTip() {
   const tip = Object.assign(document.createElement('span'), { className: 'tip' });
   tip.innerHTML =
     `<button type="button" class="tip-btn" aria-label="Some actions are limited" aria-describedby="tip-limits">${icon('info', 14)}</button>` +
-    '<span class="tip-text" id="tip-limits" role="tooltip">Some actions don’t work on every list you selected. Those lists are skipped, and the options menu shows how many each choice will change.</span>';
+    '<span class="tip-text" id="tip-limits" role="tooltip">Actions skip lists they don’t apply to.</span>';
   return tip;
 }
 
