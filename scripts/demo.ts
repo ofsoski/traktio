@@ -94,6 +94,7 @@ const metas = (id: string) => {
 };
 
 const PUBLIC_LISTS = [
+  ['null', 'Official Top Rated Movies', 250, 6500],
   ['garycrawford', 'Every A24 Film', 312, 4100],
   ['cinephile', 'Criterion Closet Picks', 186, 2830],
   ['moviemonk', 'Slow Cinema Starter Pack', 64, 1240],
@@ -170,7 +171,14 @@ createServer(async (req, res) => {
       const added = PUBLIC_LISTS.find((l) => l.user === user && l.id === id);
       if (!added) return json({ error: 'Not found' }, 404);
       addedLists.add(`${user}/${id}`);
-      rows.push(...list(`list.${user}.${id}`, `${added.name} (${user})`, { kind: 'list', user, id }, 'all'));
+      rows.push(
+        ...list(
+          `list.${user}.${id}`,
+          user === 'null' ? added.name : `${added.name} (${user})`,
+          { kind: 'list', user, id },
+          'all',
+        ),
+      );
       return json({});
     }
     const query = (url.searchParams.get('query') || '').toLowerCase();

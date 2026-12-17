@@ -16,12 +16,17 @@ const LIST_ID = /^\d{1,12}$/;
 export const isListRef = (user: unknown, id: unknown): user is string =>
   typeof user === 'string' && typeof id === 'string' && SLUG.test(user) && LIST_ID.test(id);
 
+const NO_OWNER = 'null';
+export const listPath = (user: string, id: string) =>
+  user === NO_OWNER ? `/lists/${id}` : `/users/${user}/lists/${id}`;
+export const titleWithOwner = ({ user, name }: PublicList) => (user === NO_OWNER ? name : `${name} (${user})`);
+
 interface TraktList {
   name: string;
   item_count?: number;
   likes?: number;
   ids: { trakt: number };
-  user: { ids: { slug: string } };
+  user: { ids: { slug?: string | null } };
 }
 
 export interface ListCard extends PublicList {
@@ -63,7 +68,7 @@ export function listItems(trakt: Trakt, user: string, id: string, viewer: string
         movie?: { title: string; ids: { imdb?: string | null } };
         show?: { title: string; ids: { imdb?: string | null } };
       }[]
-    >(`/users/${user}/lists/${id}/items?page=1&limit=${ITEMS_PER_LIST}`);
+    >(`${listPath(user, id)}/items?page=1&limit=${ITEMS_PER_LIST}`);
     return (Array.isArray(items) ? items : []).flatMap((item): ListItem[] => {
       const media = item.movie ?? item.show;
       const imdb = media?.ids.imdb;
@@ -80,8 +85,8 @@ export function listItems(trakt: Trakt, user: string, id: string, viewer: string
   });
 }
 
-const toRef = (list: TraktList): PublicList => ({
-  user: list.user.ids.slug,
+export const toRef = (list: TraktList): PublicList => ({
+  user: list.user.ids.slug ?? NO_OWNER,
   id: String(list.ids.trakt),
   name: list.name,
 });
@@ -111,5 +116,5 @@ export function browseLists(trakt: Trakt, kind: BrowseKind, query: string, page:
 }
 
 export async function fetchList(trakt: Trakt, user: string, id: string): Promise<PublicList> {
-  return toRef(await trakt<TraktList>(`/users/${user}/lists/${id}`));
+  return toRef(await trakt<TraktList>(listPath(user, id)));
 }

@@ -19,6 +19,7 @@ import {
   browseLists,
   fetchList,
   isListRef,
+  listPath,
   listItems,
   MAX_ADDED_LISTS,
   type BrowseKind,
@@ -352,7 +353,7 @@ app.post('/api/public-lists', async (c) => {
   saveLists(user.id, [...rest, list]);
   discoveredCache.delete(user.id);
   if (body.like === true)
-    await traktPost(user, `/users/${list.user}/lists/${list.id}/like`, {}).catch((err) =>
+    await traktPost(user, `${listPath(list.user, list.id)}/like`, {}).catch((err) =>
       console.warn(`Like failed for ${list.user}/${list.id}: ${err instanceof Error ? err.message : err}`),
     );
   return c.body(null, 204);

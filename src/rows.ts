@@ -1,3 +1,4 @@
+import { listPath, titleWithOwner, toRef } from './publicLists.ts';
 import { TraktError, type Trakt } from './trakt.ts';
 import {
   HIDEABLE,
@@ -44,7 +45,7 @@ interface Item {
 interface TraktList {
   name: string;
   ids: { trakt: number };
-  user: { ids: { slug: string } };
+  user: { ids: { slug?: string | null } };
 }
 
 interface SmartList {
@@ -78,8 +79,6 @@ const smartListTypes = (mediaType: string): RowType[] =>
 
 const listRows = ({ user, id }: { user: string; id: string }, name: string, enabled: RowType[] = []) =>
   rowsFor({ kind: 'list', user, id }, `list.${user}.${id}`, name, ALL_TYPES, enabled);
-
-const traktListRef = (list: TraktList) => ({ user: list.user.ids.slug, id: String(list.ids.trakt) });
 
 const asArray = <T>(value: T[] | object): T[] => (Array.isArray(value) ? value : []);
 
@@ -117,8 +116,8 @@ export async function discoverRows(trakt: Trakt, added: PublicList[] = []): Prom
       );
     }),
     ...rowsFor({ kind: 'recommendations' }, 'recommendations', 'Recommended', ALL_TYPES, ['all']),
-    ...personal.flatMap((list) => listRows(traktListRef(list), list.name)),
-    ...liked.flatMap(({ list }) => listRows(traktListRef(list), `${list.name} (${list.user.ids.slug})`)),
+    ...personal.flatMap((list) => listRows(toRef(list), list.name)),
+    ...liked.map(({ list }) => toRef(list)).flatMap((list) => listRows(list, titleWithOwner(list))),
     ...rowsFor({ kind: 'trending' }, 'trending', 'Trending', ALL_TYPES, []),
     ...rowsFor({ kind: 'popular' }, 'popular', 'Popular', ALL_TYPES, []),
   ];
@@ -127,7 +126,7 @@ export async function discoverRows(trakt: Trakt, added: PublicList[] = []): Prom
     ...rows,
     ...added
       .filter((list) => !known.has(`list.${list.user}.${list.id}`))
-      .flatMap((list) => listRows(list, `${list.name} (${list.user})`, ['all'])),
+      .flatMap((list) => listRows(list, titleWithOwner(list), ['all'])),
   ];
 }
 
@@ -225,11 +224,8 @@ function fetchItems(trakt: Trakt, row: Row, page: number): Promise<Item[]> {
     case 'smart':
       return smartListItems(trakt, { ...row, source }, query);
     case 'list': {
-      const user = encodeURIComponent(source.user);
-      const id = encodeURIComponent(source.id);
-      return trakt<Item[]>(`/users/${user}/lists/${id}/items/${LIST_TYPE[type]}/${SORTS[row.sort]}?${query}`).then(
-        asArray,
-      );
+      const path = listPath(encodeURIComponent(source.user), encodeURIComponent(source.id));
+      return trakt<Item[]>(`${path}/items/${LIST_TYPE[type]}/${SORTS[row.sort]}?${query}`).then(asArray);
     }
     case 'watchlist':
       return trakt<Item[]>(

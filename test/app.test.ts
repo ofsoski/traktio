@@ -185,7 +185,7 @@ test('title page actions reject unknown actions and out-of-range stars', async (
   fetchMock.mock.restore();
 });
 
-const listJson = (name: string, user: string, id: number) => ({
+const listJson = (name: string, user: string | null, id: number) => ({
   name,
   item_count: 40,
   likes: 1200,
@@ -314,5 +314,38 @@ test('adding a public list makes it a row, and likes it on Trakt only when asked
   assert.equal((await api('/api/public-lists/gary/11', 'DELETE')).status, 204);
   const after = await (await api('/api/rows')).json();
   assert.ok(!after.some((r: Row) => r.id === 'list.gary.11'));
+  fetchMock.mock.restore();
+});
+
+test('a list whose owner has no Trakt slug can be previewed, added, liked and served', async () => {
+  const paths: string[] = [];
+  const top = listJson('Top Rated', null, 44);
+  const fetchMock = mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    const { pathname } = new URL(String(url));
+    if (pathname.includes('/44')) paths.push(`${init?.method ?? 'GET'} ${pathname}`);
+    if (init?.method === 'POST') return new Response(null, { status: 204 });
+    if (pathname === '/lists/trending') return Response.json([{ list: top }]);
+    if (pathname === '/lists/44') return Response.json(top);
+    if (pathname.startsWith('/lists/44/items'))
+      return Response.json([{ movie: { title: 'One', ids: { imdb: 'tt1' } } }]);
+    return Response.json([]);
+  });
+  const browse = async () => (await (await api('/api/public-lists?kind=trending')).json()).lists[0];
+  const card = await browse();
+  assert.equal((await api('/api/public-lists', 'POST', { user: card.user, id: card.id, like: true })).status, 204);
+  assert.equal((await browse()).added, true);
+
+  const rows: Row[] = await (await api('/api/rows')).json();
+  const added = rows.find((r) => r.source.kind === 'list' && r.source.id === '44');
+  assert.equal(added?.name, 'Top Rated');
+  await api('/api/rows', 'PUT', rows);
+  const catalog = await (await app.request(`/${user.id}/catalog/Trakt/${added?.id}.json`)).json();
+  assert.equal(catalog.metas[0].id, 'tt1');
+  assert.deepEqual(
+    [...new Set(paths)],
+    ['GET /lists/44/items', 'GET /lists/44', 'POST /lists/44/like', 'GET /lists/44/items/movie,show/rank/asc'],
+  );
+  assert.equal((await api(`/api/public-lists/${card.user}/44`, 'DELETE')).status, 204);
+  assert.equal((await browse()).added, false);
   fetchMock.mock.restore();
 });

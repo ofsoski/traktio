@@ -270,11 +270,12 @@ function toRows() {
 
 function setLists(rows) {
   const lastTypes = new Map(lists.map((list) => [list.id, list.lastTypes]));
-  lists = toLists(rows);
+  lists = shownFirst(toLists(rows));
   for (const list of lists) list.lastTypes = lastTypes.get(list.id);
 }
 
 const isOn = (list) => Object.values(list.types).some(Boolean);
+const shownFirst = (all) => [...all.filter(isOn), ...all.filter((list) => !isOn(list))];
 const layoutsFor = (list) => Object.keys(LAYOUTS).filter((key) => LAYOUTS[key].types.every((t) => t in list.types));
 
 function layoutOf(types = {}) {
@@ -491,6 +492,7 @@ function markUnsaved() {
 }
 
 function change() {
+  lists = shownFirst(lists);
   markUnsaved();
   render();
 }
@@ -709,7 +711,7 @@ function publicRow(list) {
   );
   el.querySelector('b').textContent = list.name;
   el.querySelector('.list-info span').textContent =
-    `${list.user} · ${list.itemCount.toLocaleString('en')} titles · ${compact.format(list.likes)} likes`;
+    `${list.user === 'null' ? '' : `${list.user} · `}${list.itemCount.toLocaleString('en')} titles · ${compact.format(list.likes)} likes`;
   const controls = el.querySelector('.controls');
   if (list.added) {
     const remove = Object.assign(document.createElement('button'), { className: 'text-btn', textContent: 'Remove' });
