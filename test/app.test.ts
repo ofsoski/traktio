@@ -308,9 +308,9 @@ test('adding a public list makes it a row, and liking it is a separate step', as
   assert.deepEqual(
     added.map((r: Row) => [r.type, r.enabled, r.name]),
     [
-      ['all', true, 'A24 (gary)'],
-      ['movie', false, 'A24 (gary)'],
-      ['series', false, 'A24 (gary)'],
+      ['all', true, 'A24'],
+      ['movie', false, 'A24'],
+      ['series', false, 'A24'],
     ],
   );
   saveLists(user.id, []);
@@ -353,14 +353,21 @@ test('a list whose owner has no Trakt slug can be previewed, added, liked and se
   fetchMock.mock.restore();
 });
 
-test('names saved with a "(null)" owner are cleaned up when the app starts', async () => {
-  saveRows(user.id, [row('list.null.7', { name: 'IMDB Top (null)' }), row('list.sam.8', { name: 'Noir (sam)' })]);
+test('owners saved in list names are dropped when the app starts', async () => {
+  const listRow = (owner: string | null, name: string) =>
+    row(`list.${owner}.${name}`, { name, source: { kind: 'list', user: owner as string, id: '7' } });
+  saveRows(user.id, [
+    listRow(null, 'IMDB Top (null)'),
+    listRow('sam', 'Noir (sam)'),
+    listRow('sam', 'Dune (2021)'),
+    row('watchlist', { name: 'Mine (sam)' }),
+  ]);
   const restarted = '../src/db.ts?restarted';
   await import(restarted);
   const manifest = await (await app.request(`/${user.id}/manifest.json`)).json();
   assert.deepEqual(
     manifest.catalogs.map((c: { name: string }) => c.name),
-    ['IMDB Top', 'Noir (sam)'],
+    ['IMDB Top', 'Noir', 'Dune (2021)', 'Mine (sam)'],
   );
 });
 

@@ -19,7 +19,6 @@ export const isListRef = (user: unknown, id: unknown): user is string =>
 const NO_OWNER = 'null';
 export const listPath = (user: string, id: string) =>
   user === NO_OWNER ? `/lists/${id}` : `/users/${user}/lists/${id}`;
-export const titleWithOwner = ({ user, name }: PublicList) => (user === NO_OWNER ? name : `${name} (${user})`);
 
 export interface TraktList {
   name: string;

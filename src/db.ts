@@ -55,8 +55,6 @@ if (!columns.some((column) => column.name === 'lists')) {
   db.exec(`ALTER TABLE users ADD COLUMN lists TEXT NOT NULL DEFAULT '[]'`);
 }
 
-db.exec(`UPDATE users SET "rows" = replace("rows", ' (null)"', '"') WHERE instr("rows", ' (null)"')`);
-
 const statements = {
   byId: db.prepare('SELECT * FROM users WHERE id = ?'),
   byTraktUuid: db.prepare('SELECT id FROM users WHERE trakt_uuid = ?'),
@@ -155,6 +153,16 @@ export function saveSettings(id: string, settings: Settings): void {
 
 export function deleteUser(id: string): void {
   statements.delete.run(id);
+}
+
+for (const { id, rows } of db.prepare('SELECT id, "rows" FROM users').all() as Pick<UserRow, 'id' | 'rows'>[]) {
+  const renamed = JSON.stringify(
+    parseArray<Row>(rows).map((row) => {
+      const owner = row.source.kind === 'list' ? ` (${row.source.user})` : '';
+      return owner && row.name.endsWith(owner) ? { ...row, name: row.name.slice(0, -owner.length) } : row;
+    }),
+  );
+  if (renamed !== rows) db.prepare('UPDATE users SET "rows" = ? WHERE id = ?').run(renamed, id);
 }
 
 /** Throws if the database can't be read. */

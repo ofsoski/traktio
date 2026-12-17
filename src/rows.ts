@@ -1,4 +1,4 @@
-import { listPath, titleWithOwner, toRef, type TraktList } from './publicLists.ts';
+import { listPath, toRef, type TraktList } from './publicLists.ts';
 import { TraktError, type Trakt } from './trakt.ts';
 import {
   HIDEABLE,
@@ -114,7 +114,7 @@ export async function discoverRows(trakt: Trakt, added: PublicList[] = []): Prom
     ...personal.flatMap((list) => listRows(toRef(list), list.name)),
     ...liked
       .map(({ list }) => toRef(list))
-      .flatMap((list) => listRows(list, titleWithOwner(list)).map((row): Row => ({ ...row, liked: true }))),
+      .flatMap((list) => listRows(list, list.name).map((row): Row => ({ ...row, liked: true }))),
     ...rowsFor({ kind: 'trending' }, 'trending', 'Trending', ALL_TYPES, []),
     ...rowsFor({ kind: 'popular' }, 'popular', 'Popular', ALL_TYPES, []),
   ];
@@ -123,7 +123,7 @@ export async function discoverRows(trakt: Trakt, added: PublicList[] = []): Prom
     ...rows,
     ...added
       .filter((list) => !known.has(`list.${list.user}.${list.id}`))
-      .flatMap((list) => listRows(list, titleWithOwner(list), ['all'])),
+      .flatMap((list) => listRows(list, list.name, ['all'])),
   ];
 }
 

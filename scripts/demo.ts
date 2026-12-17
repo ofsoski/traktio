@@ -169,14 +169,7 @@ createServer(async (req, res) => {
       const { user, id } = await body(req);
       const added = PUBLIC_LISTS.find((l) => l.user === user && l.id === id);
       if (!added) return json({ error: 'Not found' }, 404);
-      rows.push(
-        ...list(
-          `list.${user}.${id}`,
-          user === 'null' ? added.name : `${added.name} (${user})`,
-          { kind: 'list', user, id },
-          'all',
-        ),
-      );
+      rows.push(...list(`list.${user}.${id}`, added.name, { kind: 'list', user, id }, 'all'));
       return json({});
     }
     const query = (url.searchParams.get('query') || '').toLowerCase();
