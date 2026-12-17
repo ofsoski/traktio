@@ -564,8 +564,16 @@ ol {
   color: var(--text);
   background: var(--track);
 }
-.select-count {
+.select-bar .tip-text {
+  z-index: 11;
+}
+.select-count + .tip {
   margin-right: auto;
+}
+.select-count:not(:has(+ .tip)) {
+  margin-right: auto;
+}
+.select-count {
   color: var(--muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -703,7 +711,8 @@ ol {
   visibility: visible;
   opacity: 1;
 }
-.setting .tip-text {
+.setting .tip-text,
+.select-bar .tip-text {
   top: calc(100% + 8px);
   bottom: auto;
 }

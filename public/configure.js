@@ -292,6 +292,10 @@ function setLists(rows) {
 const isOn = (list) => !list.removed && Object.values(list.types).some(Boolean);
 const keptLists = () => lists.filter((list) => !list.removed);
 const selection = () => keptLists().filter((list) => selected.has(list.id));
+const takesEverything = (list) =>
+  layoutsFor(list).length > 1 &&
+  REMOVABLE.includes(list.source.kind) &&
+  Object.keys(SORT_LABELS).every((key) => SORTS_BY_KIND[list.source.kind].includes(key));
 const layoutsFor = (list) => Object.keys(LAYOUTS).filter((key) => LAYOUTS[key].types.every((t) => t in list.types));
 
 function layoutOf(types = {}) {
@@ -380,7 +384,7 @@ function optionsMenu(targets, id) {
     e.preventDefault();
     items[(next + items.length) % items.length].focus();
   };
-  const applies = (some) => (some.length < targets.length ? `${some.length} of ${targets.length}` : '');
+  const applies = (some) => (some.length < targets.length ? `${some.length} list${some.length === 1 ? '' : 's'}` : '');
   const heading = (text) => Object.assign(document.createElement('h4'), { textContent: text });
   const section = (...items) => {
     if (menu.childElementCount) menu.append(document.createElement('hr'));
@@ -516,6 +520,14 @@ function pick(list, range) {
   render();
 }
 
+function limitsTip() {
+  const tip = Object.assign(document.createElement('span'), { className: 'tip' });
+  tip.innerHTML =
+    `<button type="button" class="tip-btn" aria-label="Some actions are limited" aria-describedby="tip-limits">${icon('info', 14)}</button>` +
+    '<span class="tip-text" id="tip-limits" role="tooltip">Some actions don’t work on every list you selected. Those lists are skipped, and the options menu shows how many each choice will change.</span>';
+  return tip;
+}
+
 function renderSelectBar() {
   const bar = $('select-bar');
   const text = (label, focusKey, onclick) =>
@@ -544,6 +556,7 @@ function renderSelectBar() {
       className: 'select-count',
       textContent: `${group.length} selected`,
     }),
+    ...(group.length > 1 && !group.every(takesEverything) ? [limitsTip()] : []),
     Object.assign(
       action('toTop', 'Move to top', () => moveLists(group, kept[0])),
       { className: 'icon-btn touch' },
