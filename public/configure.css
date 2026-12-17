@@ -541,7 +541,7 @@ ol {
   width: 0;
   overflow: hidden;
 }
-.row:has(:focus-visible) .move {
+.row:has(.controls :focus-visible) .move {
   width: auto;
   overflow: visible;
 }
