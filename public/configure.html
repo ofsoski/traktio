@@ -69,9 +69,14 @@
           <button data-view="public" aria-pressed="false"><span data-icon="globe"></span>Public lists</button>
           <button data-view="stremio" aria-pressed="false"><span class="stremio-mark"></span>Stremio addons</button>
           <button data-view="settings" aria-pressed="false"><span data-icon="settings"></span>Settings</button>
-          <button id="select" class="select" data-focus="select" title="Select several lists">
-            <span data-icon="select"></span><span>Select</span>
-          </button>
+          <span id="list-tools" class="list-tools">
+            <button id="group" class="select" title="Move shown lists to the top">
+              <span data-icon="group"></span><span>Group</span>
+            </button>
+            <button id="select" class="select" data-focus="select" title="Select several lists">
+              <span data-icon="select"></span><span>Select</span>
+            </button>
+          </span>
         </nav>
         <button id="preview-toggle" class="preview-toggle" aria-expanded="false">
           <span data-icon="down"></span><span>Show preview</span>
@@ -270,6 +275,7 @@
     <footer id="footer" hidden>
       <div>
         <span id="status" aria-live="polite"></span>
+        <button id="undo" class="undo" title="Undo (⌘Z or Ctrl+Z)" hidden><span data-icon="restore"></span>Undo</button>
         <button id="copy" class="ghost" title="Copy addon URL"><span data-icon="link"></span>Copy link</button>
         <a id="install" class="ghost" title="Install in Stremio"><span data-icon="download"></span>Install</a>
         <button id="save" class="save">Save</button>

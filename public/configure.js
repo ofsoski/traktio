@@ -33,6 +33,7 @@ const ICONS = {
     '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
   select:
     '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+  group: '<rect width="18" height="7" x="3" y="3" rx="1"/><path d="M3 15h18"/><path d="M3 20h18"/>',
   toTop: '<path d="M5 3h14"/><path d="m18 13-6-6-6 6"/><path d="M12 7v14"/>',
   toBottom: '<path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
@@ -86,6 +87,9 @@ let manifestUrl = '';
 let openMenu = null;
 let unsaved = false;
 let dragging = null;
+let settled = [];
+const history = [];
+const MAX_UNDO = 50;
 let selecting = false;
 let lastPicked = null;
 const selected = new Set();
@@ -210,7 +214,7 @@ function makeReorderable(el, handle, index, move) {
 
 function setBusy(busy) {
   $('layout').inert = busy;
-  $('save').disabled = busy;
+  $('save').disabled = $('undo').disabled = busy;
 }
 
 function cachedPosters(url) {
@@ -287,10 +291,12 @@ function setLists(rows) {
   const lastTypes = new Map(lists.map((list) => [list.id, list.lastTypes]));
   lists = toLists(rows);
   for (const list of lists) list.lastTypes = lastTypes.get(list.id);
+  settled = structuredClone(lists);
 }
 
 const isOn = (list) => !list.removed && Object.values(list.types).some(Boolean);
 const keptLists = () => lists.filter((list) => !list.removed);
+const shownFirst = () => [...lists.filter(isOn), ...lists.filter((list) => !isOn(list))];
 const selection = () => keptLists().filter((list) => selected.has(list.id));
 const layoutsFor = (list) => Object.keys(LAYOUTS).filter((key) => LAYOUTS[key].types.every((t) => t in list.types));
 
@@ -591,6 +597,10 @@ function listRow(list, index, number) {
   name.value = list.name;
   name.dataset.focus = `name:${list.id}`;
   if (list.source.kind === 'list' && list.source.user !== 'null') name.title = `List by ${list.source.user}`;
+  name.onchange = () => {
+    record();
+    $('undo').hidden = !history.length;
+  };
   name.oninput = () => {
     list.name = name.value;
     markUnsaved();
@@ -674,6 +684,9 @@ function render() {
   $('rows').replaceChildren(...kept.map((list, i) => listRow(list, i, isOn(list) ? ++number : 0)));
   $('rows').classList.toggle('selecting', selecting);
   renderSelectBar();
+  $('undo').hidden = !history.length;
+  const visible = kept.map(isOn);
+  $('group').hidden = visible.lastIndexOf(true) < visible.filter(Boolean).length;
   $('restore').hidden = !removed;
   $('restore').textContent = `Restore ${removed} removed list${removed > 1 ? 's' : ''}`;
   renderStremio();
@@ -687,7 +700,30 @@ function markUnsaved() {
   $('status').textContent = 'Unsaved changes';
 }
 
+function record() {
+  if (JSON.stringify(lists) === JSON.stringify(settled)) return;
+  history.push(settled);
+  if (history.length > MAX_UNDO) history.shift();
+  settled = structuredClone(lists);
+}
+
+function undo() {
+  if ($('save').disabled || !history.length) return;
+  const before = history.pop();
+  const known = new Set(before.map((list) => list.id));
+  const now = new Map(lists.map((list) => [list.id, list]));
+  lists = [
+    ...before.map((list) => ({ ...list, liked: now.get(list.id)?.liked })),
+    ...lists.filter((list) => !known.has(list.id)).map((list) => ({ ...list, removed: true })),
+  ];
+  settled = structuredClone(lists);
+  change();
+  renderPublic();
+  $('status').textContent = 'Change undone.';
+}
+
 function change() {
+  record();
   markUnsaved();
   render();
 }
@@ -853,6 +889,7 @@ async function addPublic(list) {
     return;
   }
   const known = findPublic(list);
+  const before = settled;
   await refresh();
   const added = findPublic(list);
   if (!added) {
@@ -866,6 +903,7 @@ async function addPublic(list) {
   }
   added.removed = undefined;
   if (!isOn(added)) setVisible(added, true);
+  settled = before;
   change();
   updateRow(listKey(list));
   $('status').textContent = `Added “${list.name}”. Save to show it in Stremio.`;
@@ -1153,7 +1191,7 @@ async function connect() {
 }
 
 function showView(view) {
-  $('rows-view').hidden = $('select').hidden = view !== 'rows';
+  $('rows-view').hidden = $('list-tools').hidden = view !== 'rows';
   $('public-view').hidden = view !== 'public';
   if (view === 'public' && !browse.loaded) {
     browse.loaded = true;
@@ -1202,6 +1240,10 @@ async function init() {
     if (unsaved) e.preventDefault();
   });
   document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'z' && !e.target.matches('input:not([type=checkbox])')) {
+      e.preventDefault();
+      undo();
+    }
     if (e.key !== 'Escape') return;
     if (openMenu) closeMenu({ refocus: true });
     else if (selecting) setSelecting(false);
@@ -1255,6 +1297,12 @@ async function init() {
   setupInstall();
   $('save').onclick = save;
   $('restore').onclick = restoreLists;
+  $('group').onclick = () => {
+    lists = shownFirst();
+    change();
+    $('status').textContent = 'Moved shown lists to the top.';
+  };
+  $('undo').onclick = undo;
   $('select').onclick = () => setSelecting(true);
   for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => showView(b.dataset.view);
   $('preview-toggle').onclick = togglePreview;

@@ -440,8 +440,12 @@ h1 {
   gap: 22px;
   border-bottom: 1px solid var(--line);
 }
-.tabs .select {
+.list-tools {
+  display: flex;
+  gap: 14px;
   margin-left: auto;
+}
+.tabs .select {
   font-size: 13px;
 }
 .editor ol {
@@ -1195,9 +1199,27 @@ footer > div {
   align-items: center;
   gap: 8px;
 }
+.undo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.undo:hover {
+  background: var(--track);
+}
+.undo svg {
+  width: 14px;
+  height: 14px;
+}
+#status:has(+ [hidden]) {
+  margin-right: auto;
+}
 #status {
   color: var(--muted);
-  margin-right: auto;
   font-size: 13px;
 }
 .ghost {
@@ -1376,7 +1398,7 @@ body.dirty .save {
   .tabs button {
     flex: none;
   }
-  .tabs .select {
+  .list-tools {
     position: sticky;
     right: 0;
     padding: 0 8px 0 12px;
