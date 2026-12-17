@@ -541,7 +541,7 @@ ol {
   width: 0;
   overflow: hidden;
 }
-.row:has(:focus-visible) .move {
+.row:has(.controls :focus-visible) .move {
   width: auto;
   overflow: visible;
 }
@@ -737,6 +737,13 @@ ol {
   color: var(--muted);
   text-decoration: none;
   font-size: 13px;
+}
+.restore {
+  margin: 16px 20px 0 0;
+}
+.restore,
+.manage {
+  vertical-align: middle;
 }
 .manage:hover {
   color: var(--text);
@@ -1227,31 +1234,29 @@ body.dirty .save {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.added {
+.row.public .icon-btn {
+  border: 1px solid var(--line);
+}
+.row.public .icon-btn:only-child {
+  color: var(--text);
+}
+.like {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
   color: var(--muted);
   font-size: 13px;
 }
-.confirm {
-  grid-column: 1 / -1;
-  padding-left: calc(4 * 26px + 3 * 3px + 14px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  padding-top: 4px;
-  animation: enter 0.2s ease-out both;
+.like:hover:enabled {
+  color: var(--text);
 }
-.confirm .like {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
+.like.liked svg {
+  color: var(--accent);
+  fill: currentColor;
 }
-.confirm .actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-left: auto;
+.menu .danger {
+  color: var(--error);
 }
 .hint {
   color: var(--muted);
@@ -1281,8 +1286,12 @@ body.dirty .save {
   #list-search {
     flex-basis: 100%;
   }
-  .confirm {
-    padding-left: 0;
+  .like {
+    padding: 8px;
+    margin: 0;
+  }
+  .like span {
+    display: none;
   }
   .list-info span {
     white-space: normal;

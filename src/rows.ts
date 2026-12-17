@@ -1,7 +1,8 @@
-import { listPath, titleWithOwner, toRef, type TraktList } from './publicLists.ts';
+import { listPath, toRef, type TraktList } from './publicLists.ts';
 import { TraktError, type Trakt } from './trakt.ts';
 import {
   HIDEABLE,
+  REMOVABLE,
   SORT_KEYS,
   SORTABLE,
   type PublicList,
@@ -111,7 +112,9 @@ export async function discoverRows(trakt: Trakt, added: PublicList[] = []): Prom
     }),
     ...rowsFor({ kind: 'recommendations' }, 'recommendations', 'Recommended', ALL_TYPES, ['all']),
     ...personal.flatMap((list) => listRows(toRef(list), list.name)),
-    ...liked.map(({ list }) => toRef(list)).flatMap((list) => listRows(list, titleWithOwner(list))),
+    ...liked
+      .map(({ list }) => toRef(list))
+      .flatMap((list) => listRows(list, list.name).map((row): Row => ({ ...row, liked: true }))),
     ...rowsFor({ kind: 'trending' }, 'trending', 'Trending', ALL_TYPES, []),
     ...rowsFor({ kind: 'popular' }, 'popular', 'Popular', ALL_TYPES, []),
   ];
@@ -120,7 +123,7 @@ export async function discoverRows(trakt: Trakt, added: PublicList[] = []): Prom
     ...rows,
     ...added
       .filter((list) => !known.has(`list.${list.user}.${list.id}`))
-      .flatMap((list) => listRows(list, titleWithOwner(list), ['all'])),
+      .flatMap((list) => listRows(list, list.name, ['all'])),
   ];
 }
 
@@ -154,6 +157,7 @@ export function mergeRows(saved: unknown[], discovered: Row[]): Row[] {
       name: typeof row.name === 'string' && row.name.trim() ? row.name.trim().slice(0, 100) : base.name,
       enabled: typeof row.enabled === 'boolean' ? row.enabled : base.enabled,
       ...rowOptions(base, row),
+      ...(row.removed && REMOVABLE.includes(base.source.kind) ? { removed: true } : {}),
     });
   }
   return [...kept.values(), ...discovered.filter((row) => !kept.has(key(row)))];

@@ -279,7 +279,7 @@ function addonRow(addon, index) {
   const key = addon.transportUrl;
   const boardCats = allCatalogs(addon).filter(onBoard);
   const shownKeys = new Set(visibleBoardCatalogs(addon).map(catalogKey));
-  const boardCount = ours ? toRows().filter((row) => row.enabled).length : shownKeys.size;
+  const boardCount = ours ? toRows().filter((row) => row.enabled && !row.removed).length : shownKeys.size;
   const expanded = stremio.expanded.has(key);
 
   const el = document.createElement('li');

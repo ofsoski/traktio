@@ -36,6 +36,9 @@ export const HIDEABLE: SourceKind[] = [
   'popular',
 ];
 
+/** Sources the user can remove from Traktio; the built-in rows can only be hidden. */
+export const REMOVABLE: SourceKind[] = ['smart', 'list'];
+
 /** Account-wide options, separate from the rows. */
 export interface Settings {
   showRatings: boolean;
@@ -58,6 +61,8 @@ export interface Row {
   enabled: boolean;
   sort: SortKey;
   hideWatched: boolean;
+  removed?: true;
+  liked?: true;
 }
 
 export interface PublicList {

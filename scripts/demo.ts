@@ -120,7 +120,6 @@ const PUBLIC_LISTS = [
     .slice(0, 4)
     .map((m) => m.poster),
 }));
-const addedLists = new Set<string>();
 
 const body = async (req: import('node:http').IncomingMessage) => {
   let text = '';
@@ -170,15 +169,7 @@ createServer(async (req, res) => {
       const { user, id } = await body(req);
       const added = PUBLIC_LISTS.find((l) => l.user === user && l.id === id);
       if (!added) return json({ error: 'Not found' }, 404);
-      addedLists.add(`${user}/${id}`);
-      rows.push(
-        ...list(
-          `list.${user}.${id}`,
-          user === 'null' ? added.name : `${added.name} (${user})`,
-          { kind: 'list', user, id },
-          'all',
-        ),
-      );
+      rows.push(...list(`list.${user}.${id}`, added.name, { kind: 'list', user, id }, 'all'));
       return json({});
     }
     const query = (url.searchParams.get('query') || '').toLowerCase();
@@ -186,20 +177,13 @@ createServer(async (req, res) => {
     const ordered = url.searchParams.get('kind') === 'trending' ? [...found].reverse() : found;
     const page = Number(url.searchParams.get('page')) || 1;
     return json({
-      lists: ordered
-        .slice((page - 1) * 20, page * 20)
-        .map((l) => ({ ...l, added: addedLists.has(`${l.user}/${l.id}`) })),
+      lists: ordered.slice((page - 1) * 20, page * 20),
     });
   }
   if (url.pathname.startsWith('/api/public-lists/')) {
     const [user, id] = url.pathname.split('/').slice(3);
-    if (req.method === 'GET') {
-      const found = PUBLIC_LISTS.find((l) => l.user === user && l.id === id);
-      return json({ metas: found ? metas(found.name) : [] });
-    }
-    addedLists.delete(`${user}/${id}`);
-    rows = rows.filter((r) => r.id !== `list.${user}.${id}`);
-    return json({});
+    const found = PUBLIC_LISTS.find((l) => l.user === user && l.id === id);
+    return json({ metas: found ? metas(found.name) : [] });
   }
   if (url.pathname.startsWith('/api/preview/')) return json({ metas: metas(url.pathname) });
   if (url.pathname === '/auth/logout' || url.pathname === '/auth/device') return json({ error: 'Demo only' }, 400);
