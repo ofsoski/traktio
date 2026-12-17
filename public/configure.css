@@ -1400,6 +1400,7 @@ body.dirty .save {
     flex: none;
   }
   .group span,
+  .undo span:last-child,
   .select-count span {
     display: none;
   }

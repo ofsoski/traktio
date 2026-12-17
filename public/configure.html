@@ -270,7 +270,9 @@
     <footer id="footer" hidden>
       <div>
         <span id="status" aria-live="polite"></span>
-        <button id="undo" class="undo" title="Undo (⌘Z or Ctrl+Z)" hidden><span data-icon="restore"></span>Undo</button>
+        <button id="undo" class="undo" data-focus="undo" title="Undo (⌘Z or Ctrl+Z)" aria-label="Undo" hidden>
+          <span data-icon="restore"></span><span>Undo</span>
+        </button>
         <button id="copy" class="ghost" title="Copy addon URL"><span data-icon="link"></span>Copy link</button>
         <a id="install" class="ghost" title="Install in Stremio"><span data-icon="download"></span>Install</a>
         <button id="save" class="save">Save</button>

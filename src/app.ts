@@ -361,9 +361,9 @@ app.delete('/api/public-lists/:user/:id/like', async (c) => {
   const { user: owner, id } = c.req.param();
   if (!isListRef(owner, id)) return c.json({ error: 'Unknown list' }, 400);
   const list = await fetchList(await traktFor(user), owner, id);
-  await traktDelete(user, `${listPath(owner, id)}/like`);
   saveLists(user.id, [...(getUser(user.id)?.lists ?? []).filter((other) => other.id !== list.id), list]);
   discoveredCache.delete(user.id);
+  await traktDelete(user, `${listPath(owner, id)}/like`);
   return c.body(null, 204);
 });
 

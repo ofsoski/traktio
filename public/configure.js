@@ -291,8 +291,20 @@ function setLists(rows) {
   const lastTypes = new Map(lists.map((list) => [list.id, list.lastTypes]));
   lists = toLists(rows);
   for (const list of lists) list.lastTypes = lastTypes.get(list.id);
+  const fresh = new Map(lists.map((list) => [list.id, list]));
+  const follow = (snapshot) => {
+    const known = new Set(snapshot.map((list) => list.id));
+    return [
+      ...snapshot.filter((list) => fresh.has(list.id)),
+      ...lists.filter((list) => !known.has(list.id)).map((list) => structuredClone(list)),
+    ];
+  };
+  history.splice(0, history.length, ...history.map(follow));
   settled = structuredClone(lists);
 }
+
+const ignoringLikes = (all) => JSON.stringify(all, (key, value) => (key === 'liked' ? undefined : value));
+const onListTabs = () => !$('rows-view').hidden || !$('public-view').hidden;
 
 const isOn = (list) => !list.removed && Object.values(list.types).some(Boolean);
 const keptLists = () => lists.filter((list) => !list.removed);
@@ -616,7 +628,7 @@ function listRow(list, index, number) {
   if (list.source.kind === 'list' && list.source.user !== 'null') name.title = `List by ${list.source.user}`;
   name.onchange = () => {
     record();
-    $('undo').hidden = !history.length;
+    $('undo').hidden = !history.length || !onListTabs();
   };
   name.oninput = () => {
     list.name = name.value;
@@ -701,12 +713,23 @@ function render() {
   $('rows').replaceChildren(...kept.map((list, i) => listRow(list, i, isOn(list) ? ++number : 0)));
   $('rows').classList.toggle('selecting', selecting);
   renderSelectBar();
-  $('undo').hidden = !history.length;
+  $('undo').hidden = !history.length || !onListTabs();
   $('restore').hidden = !removed;
   $('restore').textContent = `Restore ${removed} removed list${removed > 1 ? 's' : ''}`;
   renderStremio();
   renderBoard();
-  if (focused) document.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+  if (!focused) return;
+  const usable = (el) => el?.isConnected && !el.disabled && el.offsetParent;
+  if (usable(active)) return;
+  const target = [
+    `[data-focus="${CSS.escape(focused)}"]`,
+    '[data-focus="select-all"]',
+    '#rows [data-focus^="eye:"]',
+    '#rows input',
+  ]
+    .map((selector) => document.querySelector(selector))
+    .find(usable);
+  target?.focus();
 }
 
 function markUnsaved() {
@@ -716,21 +739,16 @@ function markUnsaved() {
 }
 
 function record() {
-  if (JSON.stringify(lists) === JSON.stringify(settled)) return;
+  if (ignoringLikes(lists) === ignoringLikes(settled)) return;
   history.push(settled);
   if (history.length > MAX_UNDO) history.shift();
   settled = structuredClone(lists);
 }
 
 function undo() {
-  if ($('save').disabled || !history.length) return;
-  const before = history.pop();
-  const known = new Set(before.map((list) => list.id));
+  if ($('save').disabled || !history.length || !onListTabs()) return;
   const now = new Map(lists.map((list) => [list.id, list]));
-  lists = [
-    ...before.map((list) => ({ ...list, liked: now.get(list.id)?.liked })),
-    ...lists.filter((list) => !known.has(list.id)).map((list) => ({ ...list, removed: true })),
-  ];
+  lists = history.pop().map((list) => ({ ...list, liked: now.get(list.id)?.liked }));
   settled = structuredClone(lists);
   change();
   renderPublic();
@@ -904,7 +922,6 @@ async function addPublic(list) {
     return;
   }
   const known = findPublic(list);
-  const before = settled;
   await refresh();
   const added = findPublic(list);
   if (!added) {
@@ -918,7 +935,8 @@ async function addPublic(list) {
   }
   added.removed = undefined;
   if (!isOn(added)) setVisible(added, true);
-  settled = before;
+  if (!known) for (const snapshot of history) snapshot.find((other) => other.id === added.id).removed = true;
+  if (!known) settled.find((other) => other.id === added.id).removed = true;
   change();
   updateRow(listKey(list));
   $('status').textContent = `Added “${list.name}”. Save to show it in Stremio.`;
@@ -1214,6 +1232,7 @@ function showView(view) {
   } else if (view === 'public') renderPublic();
   $('stremio-view').hidden = view !== 'stremio';
   $('settings-view').hidden = view !== 'settings';
+  $('undo').hidden = !history.length || !onListTabs();
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view);
 }
 
