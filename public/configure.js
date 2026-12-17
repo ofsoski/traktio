@@ -317,13 +317,14 @@ function setVisible(list, visible) {
   for (const t of Object.keys(list.types)) list.types[t] = restore ? restore[t] : t === first;
 }
 
-function menuItem(label, checked, onclick) {
+function menuItem(label, checked, onclick, count = '') {
   const b = document.createElement('button');
   b.type = 'button';
   b.setAttribute('role', 'menuitemcheckbox');
   b.setAttribute('aria-checked', checked);
-  b.innerHTML = `<span></span>${icon('check', 14)}`;
+  b.innerHTML = `<span></span><span class="applies"></span>${icon('check', 14)}`;
   b.firstChild.textContent = label;
+  b.children[1].textContent = count;
   b.lastElementChild.classList.add('check');
   b.onclick = (e) => {
     e.stopPropagation();
@@ -379,6 +380,7 @@ function optionsMenu(targets, id) {
     e.preventDefault();
     items[(next + items.length) % items.length].focus();
   };
+  const applies = (some) => (some.length < targets.length ? `${some.length} of ${targets.length}` : '');
   const heading = (text) => Object.assign(document.createElement('h4'), { textContent: text });
   const section = (...items) => {
     if (menu.childElementCount) menu.append(document.createElement('hr'));
@@ -399,6 +401,7 @@ function optionsMenu(targets, id) {
             }
             change();
           },
+          applies(arrangeable.filter((list) => layoutsFor(list).includes(key))),
         ),
       ),
     );
@@ -414,6 +417,7 @@ function optionsMenu(targets, id) {
             for (const list of sortable) if (sortsFor(list).includes(key)) list.sort = key;
             change();
           },
+          applies(sortable.filter((list) => sortsFor(list).includes(key))),
         ),
       ),
     );
@@ -421,10 +425,15 @@ function optionsMenu(targets, id) {
   if (hideable.length) {
     const hidden = hideable.every((list) => list.hideWatched);
     section(
-      menuItem('Hide watched titles', hidden, () => {
-        for (const list of hideable) list.hideWatched = !hidden;
-        change();
-      }),
+      menuItem(
+        'Hide watched titles',
+        hidden,
+        () => {
+          for (const list of hideable) list.hideWatched = !hidden;
+          change();
+        },
+        applies(hideable),
+      ),
     );
   }
   if (removable.length && !bulk) {
@@ -535,8 +544,14 @@ function renderSelectBar() {
       className: 'select-count',
       textContent: `${group.length} selected`,
     }),
-    action('toTop', 'Move to top', () => moveLists(group, kept[0])),
-    action('toBottom', 'Move to bottom', () => moveLists(group)),
+    Object.assign(
+      action('toTop', 'Move to top', () => moveLists(group, kept[0])),
+      { className: 'icon-btn touch' },
+    ),
+    Object.assign(
+      action('toBottom', 'Move to bottom', () => moveLists(group)),
+      { className: 'icon-btn touch' },
+    ),
     action('eye', 'Show', show(true)),
     action('eyeOff', 'Hide', show(false)),
     optionsMenu(group, 'selection'),
@@ -574,6 +589,11 @@ function listRow(list, index, number) {
       title.textContent = list.name;
   };
 
+  if (!REMOVABLE.includes(list.source.kind))
+    el.querySelector('.controls').append(
+      Object.assign(document.createElement('span'), { className: 'built-in', textContent: 'Built-in' }),
+    );
+
   if (selecting) {
     const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: selected.has(list.id) });
     box.setAttribute('aria-label', `Select ${list.name}`);
@@ -581,6 +601,7 @@ function listRow(list, index, number) {
     no.replaceChildren(box);
     name.tabIndex = -1;
     el.classList.toggle('picked', box.checked);
+    el.title = box.checked ? 'Drag to move the selected lists' : '';
     el.onclick = (e) => pick(list, e.shiftKey);
     makeReorderable(el, el, index, moveList);
     return el;
@@ -622,6 +643,15 @@ function renderBoard() {
   const ours = toRows()
     .filter((row) => row.enabled && !row.removed)
     .map(boardRow);
+  if (!ours.length)
+    ours.push(
+      Object.assign(document.createElement('p'), {
+        className: 'empty none-shown',
+        textContent: stremio.addons
+          ? 'No Traktio lists are shown. Any other rows here come from your other Stremio addons.'
+          : 'No lists are shown.',
+      }),
+    );
   if (!stremio.addons) return $('board').replaceChildren(...ours);
   $('board').replaceChildren(
     ...(stremio.continueWatching.length ? [continueWatchingRow()] : []),

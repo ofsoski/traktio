@@ -600,6 +600,29 @@ ol {
 .selecting .row:hover .no::before {
   content: none;
 }
+.selecting .picked:hover .controls::after {
+  content: '⠿';
+  width: 30px;
+  text-align: center;
+  color: var(--muted);
+}
+.selecting:has(.picked.dragging) .picked {
+  opacity: 0.3;
+}
+.built-in {
+  color: var(--muted);
+  font-size: 12px;
+}
+.applies {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (pointer: fine) {
+  .touch {
+    display: none;
+  }
+}
 .row.picked {
   background: var(--hover);
 }
@@ -1410,4 +1433,8 @@ a.brand {
 }
 .legal a {
   color: var(--accent);
+}
+
+#board .none-shown {
+  margin: 2px 20px 18px 0;
 }
