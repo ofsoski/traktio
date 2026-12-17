@@ -63,18 +63,21 @@
 
     <div id="layout" class="layout" hidden>
       <section class="editor">
-        <nav class="tabs">
+        <div id="select-bar" class="select-bar" role="toolbar" aria-label="Selected lists" hidden></div>
+        <nav id="tabs" class="tabs">
           <button data-view="rows" aria-pressed="true"><span data-trakt></span>Your lists</button>
           <button data-view="public" aria-pressed="false"><span data-icon="globe"></span>Public lists</button>
           <button data-view="stremio" aria-pressed="false"><span class="stremio-mark"></span>Stremio addons</button>
           <button data-view="settings" aria-pressed="false"><span data-icon="settings"></span>Settings</button>
+          <button id="select" class="select" data-focus="select" title="Select several lists">
+            <span data-icon="select"></span><span>Select</span>
+          </button>
         </nav>
         <button id="preview-toggle" class="preview-toggle" aria-expanded="false">
           <span data-icon="down"></span><span>Show preview</span>
         </button>
 
         <div id="rows-view">
-          <div id="select-bar" class="select-bar" role="toolbar" aria-label="Selected lists"></div>
           <ol id="rows"></ol>
           <button id="restore" class="text-btn restore" hidden></button>
           <a id="manage" class="manage" target="_blank" rel="noopener"

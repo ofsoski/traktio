@@ -31,6 +31,8 @@ const ICONS = {
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   warning:
     '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  select:
+    '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
   toTop: '<path d="M5 3h14"/><path d="m18 13-6-6-6 6"/><path d="M12 7v14"/>',
   toBottom: '<path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
@@ -509,7 +511,9 @@ function renderSelectBar() {
   const bar = $('select-bar');
   const text = (label, focusKey, onclick) =>
     Object.assign(button({ label, focusKey, onclick }), { className: 'select-text' });
-  if (!selecting) return bar.replaceChildren(text('Select', 'select', () => setSelecting(true)));
+  bar.hidden = !selecting;
+  $('tabs').hidden = selecting;
+  if (!selecting) return bar.replaceChildren();
 
   const kept = keptLists();
   const group = selection();
@@ -1115,7 +1119,7 @@ async function connect() {
 }
 
 function showView(view) {
-  $('rows-view').hidden = view !== 'rows';
+  $('rows-view').hidden = $('select').hidden = view !== 'rows';
   $('public-view').hidden = view !== 'public';
   if (view === 'public' && !browse.loaded) {
     browse.loaded = true;
@@ -1217,6 +1221,7 @@ async function init() {
   setupInstall();
   $('save').onclick = save;
   $('restore').onclick = restoreLists;
+  $('select').onclick = () => setSelecting(true);
   for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => showView(b.dataset.view);
   $('preview-toggle').onclick = togglePreview;
   setupPublic();

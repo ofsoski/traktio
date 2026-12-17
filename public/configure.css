@@ -440,6 +440,10 @@ h1 {
   gap: 22px;
   border-bottom: 1px solid var(--line);
 }
+.tabs .select {
+  margin-left: auto;
+  font-size: 13px;
+}
 .editor ol {
   border-top: none;
 }
@@ -544,7 +548,7 @@ ol {
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
-  min-height: 46px;
+  height: 42px;
   padding-right: 4px;
   white-space: nowrap;
   background: var(--bg);
@@ -1064,7 +1068,8 @@ ol {
   .editor {
     display: contents;
   }
-  .editor > .tabs {
+  .editor > .tabs,
+  .editor > .select-bar {
     order: 1;
   }
   .preview-toggle {
@@ -1342,6 +1347,15 @@ body.dirty .save {
   }
   .tabs button {
     flex: none;
+  }
+  .tabs .select {
+    position: sticky;
+    right: 0;
+    padding: 0 8px 0 12px;
+    background: var(--bg);
+  }
+  .select span:last-child {
+    display: none;
   }
   .browse {
     flex-wrap: wrap;
