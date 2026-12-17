@@ -292,10 +292,6 @@ function setLists(rows) {
 const isOn = (list) => !list.removed && Object.values(list.types).some(Boolean);
 const keptLists = () => lists.filter((list) => !list.removed);
 const selection = () => keptLists().filter((list) => selected.has(list.id));
-const takesEverything = (list) =>
-  layoutsFor(list).length > 1 &&
-  REMOVABLE.includes(list.source.kind) &&
-  Object.keys(SORT_LABELS).every((key) => SORTS_BY_KIND[list.source.kind].includes(key));
 const layoutsFor = (list) => Object.keys(LAYOUTS).filter((key) => LAYOUTS[key].types.every((t) => t in list.types));
 
 function layoutOf(types = {}) {
@@ -523,8 +519,8 @@ function pick(list, range) {
 function limitsTip() {
   const tip = Object.assign(document.createElement('span'), { className: 'tip' });
   tip.innerHTML =
-    `<button type="button" class="tip-btn" aria-label="Some actions are limited" aria-describedby="tip-limits">${icon('info', 14)}</button>` +
-    '<span class="tip-text" id="tip-limits" role="tooltip">Actions skip lists they don’t apply to.</span>';
+    `<button type="button" class="tip-btn" aria-label="About these lists" aria-describedby="tip-limits">${icon('info', 14)}</button>` +
+    '<span class="tip-text" id="tip-limits" role="tooltip">Lists that come with Trakt, like Trending, can’t be removed, and some can’t be sorted.</span>';
   return tip;
 }
 
@@ -556,7 +552,7 @@ function renderSelectBar() {
       className: 'select-count',
       textContent: `${group.length} selected`,
     }),
-    ...(group.length > 1 && !group.every(takesEverything) ? [limitsTip()] : []),
+    ...(removable.length < group.length ? [limitsTip()] : []),
     Object.assign(
       action('toTop', 'Move to top', () => moveLists(group, kept[0])),
       { className: 'icon-btn touch' },
@@ -572,7 +568,7 @@ function renderSelectBar() {
       'trash',
       removable.length === group.length
         ? 'Remove'
-        : `Remove ${removable.length} of ${group.length}. The rest can only be hidden.`,
+        : `Remove ${removable.length} of ${group.length}. Lists that come with Trakt can only be hidden.`,
       () => removeLists(removable),
       removable.length,
     ),
