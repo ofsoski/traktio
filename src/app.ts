@@ -19,6 +19,7 @@ import {
   browseLists,
   fetchList,
   isListRef,
+  listPath,
   listItems,
   MAX_ADDED_LISTS,
   type BrowseKind,
@@ -178,7 +179,7 @@ app.get('/api/me', async (c) => {
   if (!user) return c.json({ error: 'Not connected' }, 401);
   const reconnect = await traktFor(user).then(
     () => false,
-    () => true,
+    (err) => err instanceof TraktError && err.status < 500,
   );
   return c.json({
     traktUser: user.traktSlug,
@@ -333,8 +334,7 @@ app.get('/api/public-lists', async (c) => {
   const pageNumber = Math.min(50, Math.max(1, Math.floor(Number(page)) || 1));
   const lists =
     kind === 'search' && !search ? [] : await browseLists(await traktFor(user), kind as BrowseKind, search, pageNumber);
-  const added = new Set(user.lists.map((list) => `${list.user}/${list.id}`));
-  return c.json({ lists: lists.map((list) => ({ ...list, added: added.has(`${list.user}/${list.id}`) })) });
+  return c.json({ lists });
 });
 
 app.post('/api/public-lists', async (c) => {
@@ -342,19 +342,25 @@ app.post('/api/public-lists', async (c) => {
   if (!user) return c.json({ error: 'Not connected' }, 401);
   const body = (await c.req.json().catch(() => undefined)) as Record<string, unknown> | undefined;
   if (!body || !isListRef(body.user, body.id)) return c.json({ error: 'Expected a list user and id' }, 400);
-  const rest = user.lists.filter((list) => !(list.user === body.user && list.id === body.id));
-  if (rest.length >= MAX_ADDED_LISTS) return c.json({ error: `You can add up to ${MAX_ADDED_LISTS} lists` }, 400);
   const list = await fetchList(await traktFor(user), body.user, body.id as string).catch((err) => {
     if (err instanceof TraktError && (err.status === 403 || err.status === 404)) return undefined;
     throw err;
   });
   if (!list) return c.json({ error: 'That list is private or no longer exists' }, 404);
+  const rest = (getUser(user.id)?.lists ?? []).filter(({ id }) => id !== list.id);
+  if (rest.length >= MAX_ADDED_LISTS) return c.json({ error: `You can add up to ${MAX_ADDED_LISTS} lists` }, 400);
   saveLists(user.id, [...rest, list]);
   discoveredCache.delete(user.id);
-  if (body.like === true)
-    await traktPost(user, `/users/${list.user}/lists/${list.id}/like`, {}).catch((err) =>
-      console.warn(`Like failed for ${list.user}/${list.id}: ${err instanceof Error ? err.message : err}`),
-    );
+  return c.body(null, 204);
+});
+
+app.post('/api/public-lists/:user/:id/like', async (c) => {
+  const user = sessionUser(c);
+  if (!user) return c.json({ error: 'Not connected' }, 401);
+  const { user: owner, id } = c.req.param();
+  if (!isListRef(owner, id)) return c.json({ error: 'Unknown list' }, 400);
+  await traktPost(user, `${listPath(owner, id)}/like`, {});
+  discoveredCache.delete(user.id);
   return c.body(null, 204);
 });
 
@@ -366,17 +372,7 @@ app.get('/api/public-lists/:user/:id', async (c) => {
   return c.json({ metas: await listItems(await traktFor(user), owner, id, user.id) });
 });
 
-app.delete('/api/public-lists/:user/:id', (c) => {
-  const user = sessionUser(c);
-  if (!user) return c.json({ error: 'Not connected' }, 401);
-  const { user: owner, id } = c.req.param();
-  saveLists(
-    user.id,
-    user.lists.filter((list) => !(list.user === owner && list.id === id)),
-  );
-  discoveredCache.delete(user.id);
-  return c.body(null, 204);
-});
+const onHome = (row: Row) => row.enabled && !row.removed;
 
 const toStremioCatalog = (row: Row) => ({
   type: stremioCatalogType(row.type),
@@ -421,7 +417,7 @@ app.get('/:uid/manifest.json', cors(), (c) => {
         ? [{ name: 'meta', types: ['movie', 'series'], idPrefixes: ['tt', ACTION_PREFIX] }]
         : []),
     ],
-    catalogs: user.rows.filter((row) => row.enabled).map(toStremioCatalog),
+    catalogs: user.rows.filter(onHome).map(toStremioCatalog),
     behaviorHints: { configurable: true },
   });
 });
@@ -443,7 +439,7 @@ async function catalogHandler(c: Context) {
   if (!user) return c.json({ metas: [] }, 404);
   const [, type, id, extraPart] = (CATALOG_PATH.exec(c.req.path) ?? []).map((part) => decode(part));
   const extra = new URLSearchParams(extraPart ?? '');
-  const row = user.rows.find((r) => r.enabled && r.id === id && stremioCatalogType(r.type) === type);
+  const row = user.rows.find((r) => onHome(r) && r.id === id && stremioCatalogType(r.type) === type);
   if (!row) return c.json({ metas: [] });
 
   const skip = Math.max(0, Math.floor(Number(extra.get('skip')) || 0));

@@ -155,6 +155,19 @@ export function deleteUser(id: string): void {
   statements.delete.run(id);
 }
 
+if ((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version === 0) {
+  for (const { id, rows } of db.prepare('SELECT id, "rows" FROM users').all() as Pick<UserRow, 'id' | 'rows'>[]) {
+    const renamed = JSON.stringify(
+      parseArray<Row>(rows).map((row) => {
+        const owner = row.source.kind === 'list' ? ` (${row.source.user})` : '';
+        return owner && row.name.endsWith(owner) ? { ...row, name: row.name.slice(0, -owner.length) } : row;
+      }),
+    );
+    if (renamed !== rows) db.prepare('UPDATE users SET "rows" = ? WHERE id = ?').run(renamed, id);
+  }
+  db.exec('PRAGMA user_version = 1');
+}
+
 /** Throws if the database can't be read. */
 export function checkDb(): void {
   db.prepare('SELECT 1').get();
