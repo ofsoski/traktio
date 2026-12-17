@@ -440,6 +440,15 @@ h1 {
   gap: 22px;
   border-bottom: 1px solid var(--line);
 }
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tabs .select {
+  margin-left: auto;
+  font-size: 13px;
+}
 .editor ol {
   border-top: none;
 }
@@ -536,6 +545,96 @@ ol {
   justify-content: flex-end;
   gap: 6px;
 }
+.select-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 42px;
+  padding-right: 4px;
+  white-space: nowrap;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.select-text {
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.select-text:hover {
+  color: var(--text);
+  background: var(--track);
+}
+.select-bar .tip-text {
+  z-index: 11;
+}
+.select-count + .tip {
+  margin-right: auto;
+}
+.select-count:not(:has(+ .tip)) {
+  margin-right: auto;
+}
+.select-count {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.select-bar button:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.selecting {
+  user-select: none;
+}
+.selecting .controls {
+  height: 30px;
+}
+.selecting .row {
+  cursor: pointer;
+}
+.selecting .name {
+  pointer-events: none;
+}
+.selecting .no {
+  cursor: inherit;
+}
+.selecting .no > *,
+.selecting .row:hover .no > * {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 3px;
+  accent-color: var(--accent);
+}
+.selecting .row:hover .no::before {
+  content: none;
+}
+.selecting .picked:hover .controls::after {
+  content: '⠿';
+  width: 30px;
+  text-align: center;
+  color: var(--muted);
+}
+.selecting:has(.picked.dragging) .picked {
+  opacity: 0.3;
+}
+.applies {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (pointer: fine) {
+  .touch {
+    display: none;
+  }
+}
+.row.picked {
+  background: var(--hover);
+}
 .move {
   display: flex;
   width: 0;
@@ -617,7 +716,8 @@ ol {
   visibility: visible;
   opacity: 1;
 }
-.setting .tip-text {
+.setting .tip-text,
+.select-bar .tip-text {
   top: calc(100% + 8px);
   bottom: auto;
 }
@@ -1001,7 +1101,8 @@ ol {
   .editor {
     display: contents;
   }
-  .editor > .tabs {
+  .editor > .tabs,
+  .editor > .select-bar {
     order: 1;
   }
   .preview-toggle {
@@ -1099,9 +1200,27 @@ footer > div {
   align-items: center;
   gap: 8px;
 }
+.undo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.undo:hover {
+  background: var(--track);
+}
+.undo svg {
+  width: 14px;
+  height: 14px;
+}
+#status:has(+ [hidden]) {
+  margin-right: auto;
+}
 #status {
   color: var(--muted);
-  margin-right: auto;
   font-size: 13px;
 }
 .ghost {
@@ -1280,6 +1399,20 @@ body.dirty .save {
   .tabs button {
     flex: none;
   }
+  .group span,
+  .undo span:last-child,
+  .select-count span {
+    display: none;
+  }
+  .tabs .select {
+    position: sticky;
+    right: 0;
+    padding: 0 8px 0 12px;
+    background: var(--bg);
+  }
+  .select span:last-child {
+    display: none;
+  }
   .browse {
     flex-wrap: wrap;
   }
@@ -1292,6 +1425,9 @@ body.dirty .save {
   }
   .like span {
     display: none;
+  }
+  .select-bar {
+    gap: 2px;
   }
   .list-info span {
     white-space: normal;
@@ -1330,4 +1466,8 @@ a.brand {
 }
 .legal a {
   color: var(--accent);
+}
+
+#board .none-shown {
+  margin: 2px 20px 18px 0;
 }

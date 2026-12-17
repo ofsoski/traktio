@@ -10,7 +10,7 @@ import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { ACTIONS, actionStreams, runAction, type Action } from './actions.ts';
 import { sweepExpired } from './cache.ts';
-import { config } from './config.ts';
+import { config, version } from './config.ts';
 import { rateLimit } from './rateLimit.ts';
 import { ACTION_PREFIX, actionMeta, servesTitlePages, titleMeta } from './titlePage.ts';
 import { checkDb, deleteUser, getUser, saveLists, saveRows, saveSettings, upsertUser, type User } from './db.ts';
@@ -42,6 +42,7 @@ import {
   startDeviceSignIn,
   TraktError,
   traktFor,
+  traktDelete,
   traktPost,
 } from './trakt.ts';
 import { DEFAULT_SETTINGS, type Row, type Settings, type StremioType } from './types.ts';
@@ -354,6 +355,18 @@ app.post('/api/public-lists', async (c) => {
   return c.body(null, 204);
 });
 
+app.delete('/api/public-lists/:user/:id/like', async (c) => {
+  const user = sessionUser(c);
+  if (!user) return c.json({ error: 'Not connected' }, 401);
+  const { user: owner, id } = c.req.param();
+  if (!isListRef(owner, id)) return c.json({ error: 'Unknown list' }, 400);
+  const list = await fetchList(await traktFor(user), owner, id);
+  saveLists(user.id, [...(getUser(user.id)?.lists ?? []).filter((other) => other.id !== list.id), list]);
+  discoveredCache.delete(user.id);
+  await traktDelete(user, `${listPath(owner, id)}/like`);
+  return c.body(null, 204);
+});
+
 app.post('/api/public-lists/:user/:id/like', async (c) => {
   const user = sessionUser(c);
   if (!user) return c.json({ error: 'Not connected' }, 401);
@@ -397,7 +410,7 @@ const manifestBase = () => ({
 app.get('/manifest.json', cors(), (c) =>
   c.json({
     ...manifestBase(),
-    version: '0.1.0',
+    version,
     resources: ['catalog'],
     catalogs: [],
     behaviorHints: { configurable: true, configurationRequired: true },
@@ -409,7 +422,7 @@ app.get('/:uid/manifest.json', cors(), (c) => {
   if (!user) return c.json({ error: 'Unknown addon URL' }, 404);
   return c.json({
     ...manifestBase(),
-    version: `0.1.${Math.floor(user.updatedAt / 1000)}`,
+    version: version.replace(/\d+$/, String(Math.floor(user.updatedAt / 1000))),
     resources: [
       'catalog',
       ...(user.settings.streamActions ? [{ name: 'stream', types: ['movie', 'series'], idPrefixes: ['tt'] }] : []),

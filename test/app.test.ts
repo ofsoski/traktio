@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { mock, test } from 'node:test';
 import { app } from '../src/app.ts';
-import { config } from '../src/config.ts';
+import { config, version } from '../src/config.ts';
 import { getUser, saveLists, saveRows, upsertUser } from '../src/db.ts';
 import { mergeRows } from '../src/rows.ts';
 import type { Row } from '../src/types.ts';
@@ -446,6 +446,58 @@ test('a removed public list leaves Stremio on save and can be restored as it was
   assert.equal(await setRemoved(false), true);
   assert.equal(await setRemoved(true), false);
   assert.equal(await setRemoved(false), true);
+  saveLists(user.id, []);
+  fetchMock.mock.restore();
+});
+
+test('manifests carry the release version, newer than any earlier per-user version', async () => {
+  assert.equal((await (await app.request('/manifest.json')).json()).version, version);
+  const mine = (await (await app.request(`/${user.id}/manifest.json`)).json()).version;
+  const parts = (v: string) => v.split('.').map(Number);
+  const earlier = parts(`0.1.${Math.floor(Date.now() / 1000)}`);
+  const diff =
+    parts(mine)
+      .map((n, i) => n - earlier[i])
+      .find((d) => d !== 0) ?? 0;
+  assert.ok(diff > 0, `${mine} sorts above ${earlier.join('.')}`);
+});
+
+test('unliking a list keeps it in Traktio', async () => {
+  const calls: string[] = [];
+  let liked = true;
+  const noir = listJson('Noir', 'sam', 77);
+  const fetchMock = mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    const { pathname } = new URL(String(url));
+    if (init?.method) {
+      calls.push(`${init.method} ${pathname}`);
+      liked = false;
+      return new Response(null, { status: 204 });
+    }
+    if (pathname === '/users/likes/lists') return Response.json(liked ? [{ list: noir }] : []);
+    if (pathname === '/users/sam/lists/77') return Response.json(noir);
+    return Response.json([]);
+  });
+  assert.equal((await api('/api/public-lists/sam/77/like', 'DELETE')).status, 204);
+  assert.deepEqual(calls, ['DELETE /users/sam/lists/77/like']);
+  const rows: Row[] = await (await api('/api/rows')).json();
+  const kept = rows.find((r) => r.id === 'list.sam.77');
+  assert.deepEqual([kept?.name, kept?.liked], ['Noir', undefined]);
+  saveLists(user.id, []);
+  fetchMock.mock.restore();
+});
+
+test('a failed unlike still keeps the list in Traktio', async () => {
+  const noir = listJson('Noir', 'sam', 78);
+  const fetchMock = mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method === 'DELETE') throw new Error('timed out');
+    const { pathname } = new URL(String(url));
+    return Response.json(pathname === '/users/sam/lists/78' ? noir : []);
+  });
+  assert.equal((await api('/api/public-lists/sam/78/like', 'DELETE')).status, 500);
+  assert.deepEqual(
+    getUser(user.id)?.lists.map((list) => list.id),
+    ['78'],
+  );
   saveLists(user.id, []);
   fetchMock.mock.restore();
 });
