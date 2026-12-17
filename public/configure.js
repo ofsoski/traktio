@@ -559,7 +559,7 @@ function renderSelectBar() {
       'trash',
       removable.length === group.length
         ? 'Remove'
-        : `Remove ${removable.length} of ${group.length} (built-in lists stay)`,
+        : `Remove ${removable.length} of ${group.length}. The rest can only be hidden.`,
       () => removeLists(removable),
       removable.length,
     ),
@@ -588,11 +588,6 @@ function listRow(list, index, number) {
     for (const title of document.querySelectorAll(`#board [data-list="${CSS.escape(list.id)}"] b`))
       title.textContent = list.name;
   };
-
-  if (!REMOVABLE.includes(list.source.kind))
-    el.querySelector('.controls').append(
-      Object.assign(document.createElement('span'), { className: 'built-in', textContent: 'Built-in' }),
-    );
 
   if (selecting) {
     const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: selected.has(list.id) });

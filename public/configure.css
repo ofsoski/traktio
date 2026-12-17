@@ -609,10 +609,6 @@ ol {
 .selecting:has(.picked.dragging) .picked {
   opacity: 0.3;
 }
-.built-in {
-  color: var(--muted);
-  font-size: 12px;
-}
 .applies {
   margin-left: auto;
   color: var(--muted);
