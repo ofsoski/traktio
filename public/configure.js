@@ -31,6 +31,8 @@ const ICONS = {
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   warning:
     '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  toTop: '<path d="M5 3h14"/><path d="m18 13-6-6-6 6"/><path d="M12 7v14"/>',
+  toBottom: '<path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   heart:
     '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
@@ -82,6 +84,9 @@ let manifestUrl = '';
 let openMenu = null;
 let unsaved = false;
 let dragging = null;
+let selecting = false;
+let lastPicked = null;
+const selected = new Set();
 const posters = new Map();
 const BROWSE_PAGE_SIZE = 20;
 const browse = {
@@ -90,6 +95,7 @@ const browse = {
   page: 0,
   lists: [],
   expanded: null,
+  focus: null,
   sort: 'trakt',
   done: false,
   token: 0,
@@ -282,6 +288,8 @@ function setLists(rows) {
 }
 
 const isOn = (list) => !list.removed && Object.values(list.types).some(Boolean);
+const keptLists = () => lists.filter((list) => !list.removed);
+const selection = () => keptLists().filter((list) => selected.has(list.id));
 const layoutsFor = (list) => Object.keys(LAYOUTS).filter((key) => LAYOUTS[key].types.every((t) => t in list.types));
 
 function layoutOf(types = {}) {
@@ -322,32 +330,40 @@ function menuItem(label, checked, onclick) {
   return b;
 }
 
-function optionsMenu(list) {
+function optionsMenu(targets, id) {
   const wrap = document.createElement('div');
   wrap.className = 'opts';
-  const layouts = layoutsFor(list);
-  const layout = layoutOf(list.types) ?? layoutOf(list.lastTypes) ?? layouts[0];
-  const sorts = SORTS_BY_KIND[list.source.kind];
-  const hideable = HIDEABLE.includes(list.source.kind);
-  if (layouts.length < 2 && !sorts && !hideable) return placeholder();
+  const bulk = id === 'selection';
+  const arrangeable = targets.filter((list) => layoutsFor(list).length > 1);
+  const layouts = Object.keys(LAYOUTS).filter((key) => arrangeable.some((list) => layoutsFor(list).includes(key)));
+  const layoutNow = (list) => layoutOf(list.types) ?? layoutOf(list.lastTypes) ?? layoutsFor(list)[0];
+  const sortsFor = (list) => SORTS_BY_KIND[list.source.kind] ?? [];
+  const sortable = targets.filter((list) => sortsFor(list).length);
+  const sorts = Object.keys(SORT_LABELS).filter((key) => sortable.some((list) => sortsFor(list).includes(key)));
+  const hideable = targets.filter((list) => HIDEABLE.includes(list.source.kind));
+  const removable = targets.filter((list) => REMOVABLE.includes(list.source.kind));
+  if (!bulk && !layouts.length && !sorts.length && !hideable.length) return placeholder();
 
   const toggle = button({
     iconName: 'sliders',
-    title: 'List options',
-    focusKey: `menu:${list.id}`,
+    title: bulk ? 'Options for selected lists' : 'List options',
+    focusKey: `menu:${id}`,
     onclick: (e) => {
       e.stopPropagation();
-      openMenu = openMenu === list.id ? null : list.id;
+      openMenu = openMenu === id ? null : id;
       render();
       if (openMenu && e.detail === 0) document.querySelector('.menu button')?.focus({ preventScroll: true });
     },
   });
+  toggle.disabled = !layouts.length && !sorts.length && !hideable.length;
   toggle.setAttribute('aria-haspopup', 'menu');
-  toggle.setAttribute('aria-expanded', openMenu === list.id);
-  const changed = layout !== layouts[0] || (sorts && list.sort !== 'rank') || list.hideWatched;
-  if (changed) toggle.insertAdjacentHTML('beforeend', '<span class="dot"></span>');
+  toggle.setAttribute('aria-expanded', openMenu === id);
+  const changed = targets.some(
+    (list) => layoutNow(list) !== layoutsFor(list)[0] || list.sort !== 'rank' || list.hideWatched,
+  );
+  if (changed && !bulk) toggle.insertAdjacentHTML('beforeend', '<span class="dot"></span>');
   wrap.append(toggle);
-  if (openMenu !== list.id) return wrap;
+  if (openMenu !== id) return wrap;
 
   const menu = document.createElement('div');
   menu.className = 'menu';
@@ -366,45 +382,61 @@ function optionsMenu(list) {
     if (menu.childElementCount) menu.append(document.createElement('hr'));
     menu.append(...items);
   };
-  if (layouts.length > 1) {
+  if (layouts.length) {
     section(
       heading('Layout'),
       ...layouts.map((key) =>
-        menuItem(LAYOUTS[key].label, layout === key && isOn(list), () => {
-          setLayout(list, key);
-          change();
-        }),
+        menuItem(
+          LAYOUTS[key].label,
+          arrangeable.every((list) => layoutNow(list) === key && (bulk || isOn(list))),
+          () => {
+            for (const list of arrangeable.filter((list) => layoutsFor(list).includes(key))) {
+              const staysHidden = bulk && !isOn(list);
+              setLayout(list, key);
+              if (staysHidden) setVisible(list, false);
+            }
+            change();
+          },
+        ),
       ),
     );
   }
-  if (sorts) {
+  if (sorts.length) {
     section(
       heading('Sort'),
       ...sorts.map((key) =>
-        menuItem(SORT_LABELS[key], list.sort === key, () => {
-          list.sort = key;
-          change();
-        }),
+        menuItem(
+          SORT_LABELS[key],
+          sortable.every((list) => list.sort === key),
+          () => {
+            for (const list of sortable) if (sortsFor(list).includes(key)) list.sort = key;
+            change();
+          },
+        ),
       ),
     );
   }
-  if (hideable) {
+  if (hideable.length) {
+    const hidden = hideable.every((list) => list.hideWatched);
     section(
-      menuItem('Hide watched titles', list.hideWatched, () => {
-        list.hideWatched = !list.hideWatched;
+      menuItem('Hide watched titles', hidden, () => {
+        for (const list of hideable) list.hideWatched = !hidden;
         change();
       }),
     );
   }
-  if (REMOVABLE.includes(list.source.kind)) {
+  if (removable.length && !bulk) {
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'danger';
     remove.setAttribute('role', 'menuitem');
     remove.innerHTML = `<span>Remove list</span>${icon('trash', 14)}`;
     remove.onclick = () => {
+      const keyboard = remove.matches(':focus-visible');
+      const index = keptLists().indexOf(targets[0]);
       openMenu = null;
-      removeList(list);
+      removeLists(removable);
+      if (keyboard) ($('rows').children[index] ?? $('rows').lastChild).querySelector('[data-focus^="eye:"]').focus();
     };
     section(remove);
   }
@@ -422,23 +454,98 @@ function optionsMenu(list) {
   return wrap;
 }
 
-function moveList(from, to) {
-  const kept = lists.filter((list) => !list.removed);
-  if (to < 0 || to >= kept.length || from === to) return;
-  lists.splice(lists.indexOf(kept[from]), 1);
-  lists.splice(lists.indexOf(kept[to]) + (to > from ? 1 : 0), 0, kept[from]);
+function moveLists(group, before) {
+  const kept = keptLists();
+  const anchor = before && kept.slice(kept.indexOf(before)).find((list) => !group.includes(list));
+  const rest = lists.filter((list) => !group.includes(list));
+  const at = anchor ? rest.indexOf(anchor) : rest.length;
+  lists = [...rest.slice(0, at), ...group, ...rest.slice(at)];
   change();
 }
 
-function removeList(list) {
-  list.removed = true;
+function moveList(from, to) {
+  const kept = keptLists();
+  const group = selected.has(kept[from].id) ? selection() : [kept[from]];
+  if (to < 0 || to >= kept.length || (from === to && group.length === 1)) return;
+  moveLists(group, kept[to < from ? to : to + 1]);
+}
+
+function removeLists(group) {
+  for (const list of group) {
+    list.removed = true;
+    selected.delete(list.id);
+  }
   change();
-  $('status').textContent = `Removed “${list.name}”. Save to update Stremio.`;
+  const what = group.length === 1 ? `“${group[0].name}”` : `${group.length} lists`;
+  $('status').textContent = `Removed ${what}. Save to update Stremio.`;
 }
 
 function restoreLists() {
   for (const list of lists) list.removed = undefined;
   change();
+}
+
+function setSelecting(on) {
+  selecting = on;
+  lastPicked = null;
+  selected.clear();
+  render();
+}
+
+function pick(list, range) {
+  const kept = keptLists();
+  const on = !selected.has(list.id);
+  const from = range ? kept.findIndex((other) => other.id === lastPicked) : -1;
+  const ends = [kept.indexOf(list), from === -1 ? kept.indexOf(list) : from].sort((a, b) => a - b);
+  for (const { id } of kept.slice(ends[0], ends[1] + 1)) {
+    if (on) selected.add(id);
+    else selected.delete(id);
+  }
+  lastPicked = list.id;
+  render();
+}
+
+function renderSelectBar() {
+  const bar = $('select-bar');
+  const text = (label, focusKey, onclick) =>
+    Object.assign(button({ label, focusKey, onclick }), { className: 'select-text' });
+  if (!selecting) return bar.replaceChildren(text('Select', 'select', () => setSelecting(true)));
+
+  const kept = keptLists();
+  const group = selection();
+  const removable = group.filter((list) => REMOVABLE.includes(list.source.kind));
+  const all = group.length === kept.length;
+  const show = (visible) => () => {
+    for (const list of group) if (isOn(list) !== visible) setVisible(list, visible);
+    change();
+  };
+  const action = (iconName, title, onclick, enabled = group.length) =>
+    Object.assign(button({ iconName, title, focusKey: `bulk:${iconName}`, onclick }), { disabled: !enabled });
+  bar.replaceChildren(
+    text(all ? 'None' : 'All', 'select-all', () => {
+      selected.clear();
+      if (!all) for (const list of kept) selected.add(list.id);
+      render();
+    }),
+    Object.assign(document.createElement('span'), {
+      className: 'select-count',
+      textContent: `${group.length} selected`,
+    }),
+    action('toTop', 'Move to top', () => moveLists(group, kept[0])),
+    action('toBottom', 'Move to bottom', () => moveLists(group)),
+    action('eye', 'Show', show(true)),
+    action('eyeOff', 'Hide', show(false)),
+    optionsMenu(group, 'selection'),
+    action(
+      'trash',
+      removable.length === group.length
+        ? 'Remove'
+        : `Remove ${removable.length} of ${group.length} (built-in lists stay)`,
+      () => removeLists(removable),
+      removable.length,
+    ),
+    text('Done', 'select', () => setSelecting(false)),
+  );
 }
 
 function listRow(list, index, number) {
@@ -455,6 +562,7 @@ function listRow(list, index, number) {
   const name = el.querySelector('.name');
   name.value = list.name;
   name.dataset.focus = `name:${list.id}`;
+  if (list.source.kind === 'list' && list.source.user !== 'null') name.title = `List by ${list.source.user}`;
   name.oninput = () => {
     list.name = name.value;
     markUnsaved();
@@ -462,8 +570,20 @@ function listRow(list, index, number) {
       title.textContent = list.name;
   };
 
+  if (selecting) {
+    const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: selected.has(list.id) });
+    box.setAttribute('aria-label', `Select ${list.name}`);
+    box.dataset.focus = `pick:${list.id}`;
+    no.replaceChildren(box);
+    name.tabIndex = -1;
+    el.classList.toggle('picked', box.checked);
+    el.onclick = (e) => pick(list, e.shiftKey);
+    makeReorderable(el, el, index, moveList);
+    return el;
+  }
+
   el.querySelector('.controls').append(
-    optionsMenu(list),
+    optionsMenu([list], list.id),
     button({
       iconName: on ? 'eye' : 'eyeOff',
       title: on ? 'Hide list' : 'Show list',
@@ -511,9 +631,11 @@ function render() {
   const active = document.activeElement;
   const focused = active?.matches(':focus-visible') ? active.dataset.focus : undefined;
   let number = 0;
-  const kept = lists.filter((list) => !list.removed);
+  const kept = keptLists();
   const removed = lists.length - kept.length;
   $('rows').replaceChildren(...kept.map((list, i) => listRow(list, i, isOn(list) ? ++number : 0)));
+  $('rows').classList.toggle('selecting', selecting);
+  renderSelectBar();
   $('restore').hidden = !removed;
   $('restore').textContent = `Restore ${removed} removed list${removed > 1 ? 's' : ''}`;
   renderStremio();
@@ -664,7 +786,16 @@ function renderPublic() {
 function updateRow(key) {
   const list = browse.lists.find((l) => listKey(l) === key);
   const el = $('public-lists').querySelector(`[data-key="${CSS.escape(key)}"]`);
-  if (list && el) el.replaceWith(publicRow(list));
+  if (!list || !el) return;
+  const row = publicRow(list);
+  el.replaceWith(row);
+  if (browse.focus?.key !== key) return;
+  (row.querySelector(`[data-focus="${browse.focus.part}"]`) ?? row.querySelector('.controls').lastChild).focus();
+  browse.focus = null;
+}
+
+function keepFocus(b, list) {
+  browse.focus = b.matches(':focus-visible') ? { key: listKey(list), part: b.dataset.focus } : null;
 }
 
 const findPublic = ({ user, id }) => lists.find((list) => list.id === `list.${user}.${id}`);
@@ -702,15 +833,15 @@ async function addPublic(list) {
   $('status').textContent = `Added “${list.name}”. Save to show it in Stremio.`;
 }
 
-async function likePublic(list, added) {
+async function likePublic(list, liked) {
   try {
     await fetchJson(`/api/public-lists/${encodeURIComponent(list.user)}/${encodeURIComponent(list.id)}/like`, {
-      method: 'POST',
+      method: liked ? 'POST' : 'DELETE',
     });
-    added.liked = true;
-    $('status').textContent = `Liked “${list.name}” on Trakt.`;
+    findPublic(list).liked = liked || undefined;
+    $('status').textContent = `${liked ? 'Liked' : 'Unliked'} “${list.name}” on Trakt.`;
   } catch (err) {
-    $('status').textContent = `Couldn’t like “${list.name}”: ${err.message}`;
+    $('status').textContent = `Couldn’t ${liked ? 'like' : 'unlike'} “${list.name}”: ${err.message}`;
   }
   updateRow(listKey(list));
 }
@@ -719,13 +850,15 @@ function likeButton(list, added) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'like' + (added.liked ? ' liked' : '');
-  b.disabled = Boolean(added.liked);
   b.innerHTML = `${icon('heart', 14)}<span></span>`;
-  b.title = b.lastChild.textContent = added.liked ? 'Liked' : 'Like on Trakt';
+  b.lastChild.textContent = added.liked ? 'Liked' : 'Like on Trakt';
+  b.title = added.liked ? 'Unlike on Trakt' : 'Like on Trakt';
   b.setAttribute('aria-label', b.title);
+  b.dataset.focus = 'like';
   b.onclick = () => {
+    keepFocus(b, list);
     b.disabled = true;
-    likePublic(list, added);
+    likePublic(list, !added.liked);
   };
   return b;
 }
@@ -766,8 +899,9 @@ function publicRow(list) {
       button({
         iconName: 'trash',
         title: 'Remove list',
-        onclick: () => {
-          removeList(added);
+        onclick: (e) => {
+          keepFocus(e.currentTarget, list);
+          removeLists([added]);
           updateRow(listKey(list));
         },
       }),
@@ -777,6 +911,7 @@ function publicRow(list) {
       iconName: 'plus',
       title: 'Add list',
       onclick: () => {
+        keepFocus(add, list);
         add.disabled = true;
         adding = adding.then(() => addPublic(list));
       },
@@ -1029,7 +1164,9 @@ async function init() {
     if (unsaved) e.preventDefault();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeMenu({ refocus: true });
+    if (e.key !== 'Escape') return;
+    if (openMenu) closeMenu({ refocus: true });
+    else if (selecting) setSelecting(false);
   });
 
   let me;

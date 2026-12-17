@@ -536,6 +536,69 @@ ol {
   justify-content: flex-end;
   gap: 6px;
 }
+.select-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 46px;
+  padding-right: 4px;
+  white-space: nowrap;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.select-text {
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.select-text:hover {
+  color: var(--text);
+  background: var(--track);
+}
+.select-count {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.select-bar button:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.selecting {
+  user-select: none;
+}
+.selecting .controls {
+  height: 30px;
+}
+.selecting .row {
+  cursor: pointer;
+}
+.selecting .name {
+  pointer-events: none;
+}
+.selecting .no {
+  cursor: inherit;
+}
+.selecting .no > *,
+.selecting .row:hover .no > * {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 3px;
+  accent-color: var(--accent);
+}
+.selecting .row:hover .no::before {
+  content: none;
+}
+.row.picked {
+  background: var(--hover);
+}
 .move {
   display: flex;
   width: 0;
@@ -1292,6 +1355,9 @@ body.dirty .save {
   }
   .like span {
     display: none;
+  }
+  .select-bar {
+    gap: 2px;
   }
   .list-info span {
     white-space: normal;

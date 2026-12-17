@@ -1,5 +1,5 @@
 import { sweepExpired } from './cache.ts';
-import { config } from './config.ts';
+import { config, version } from './config.ts';
 import { getUser, saveTokens, type Tokens, type User } from './db.ts';
 
 const API = 'https://api.trakt.tv';
@@ -8,7 +8,7 @@ const OUT_OF_BAND_REDIRECT_URI = 'urn:ietf:wg:oauth:2.0:oob';
 const REFRESH_MARGIN_MS = 60 * 60 * 1000;
 export const FETCH_TIMEOUT_MS = 15_000;
 // external: https://trakt.docs.apiary.io Trakt sits behind Cloudflare, which rejects requests without a User-Agent
-const USER_AGENT = 'traktio/0.1';
+const USER_AGENT = `traktio/${version}`;
 
 export class TraktError extends Error {
   status: number;
@@ -132,9 +132,9 @@ async function get<T>(path: string, accessToken: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-async function post(path: string, body: unknown, accessToken: string): Promise<void> {
+async function write(method: 'POST' | 'DELETE', path: string, accessToken: string, body?: unknown): Promise<void> {
   const res = await fetch(API + path, {
-    method: 'POST',
+    method,
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     headers: { ...apiHeaders(accessToken), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -191,7 +191,11 @@ export async function traktFor(user: User): Promise<Trakt> {
   return <T>(path: string) => get<T>(path, token);
 }
 
-/** Writes to the user's Trakt account; the watchlist and rating buttons and liking a list use this. */
+/** Writes to the user's Trakt account; the watchlist and rating buttons and liking a list use these. */
 export async function traktPost(user: User, path: string, body: unknown): Promise<void> {
-  await post(path, body, await accessToken(user));
+  await write('POST', path, await accessToken(user), body);
+}
+
+export async function traktDelete(user: User, path: string): Promise<void> {
+  await write('DELETE', path, await accessToken(user));
 }
