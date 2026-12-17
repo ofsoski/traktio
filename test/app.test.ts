@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { mock, test } from 'node:test';
 import { app } from '../src/app.ts';
+import { config } from '../src/config.ts';
 import { getUser, saveLists, saveRows, upsertUser } from '../src/db.ts';
 import { mergeRows } from '../src/rows.ts';
 import type { Row } from '../src/types.ts';
@@ -353,7 +356,7 @@ test('a list whose owner has no Trakt slug can be previewed, added, liked and se
   fetchMock.mock.restore();
 });
 
-test('owners saved in list names are dropped when the app starts', async () => {
+test('owners saved in list names are dropped once, when the app first starts', async () => {
   const listRow = (owner: string | null, name: string) =>
     row(`list.${owner}.${name}`, { name, source: { kind: 'list', user: owner as string, id: '7' } });
   saveRows(user.id, [
@@ -362,13 +365,17 @@ test('owners saved in list names are dropped when the app starts', async () => {
     listRow('sam', 'Dune (2021)'),
     row('watchlist', { name: 'Mine (sam)' }),
   ]);
-  const restarted = '../src/db.ts?restarted';
-  await import(restarted);
-  const manifest = await (await app.request(`/${user.id}/manifest.json`)).json();
-  assert.deepEqual(
-    manifest.catalogs.map((c: { name: string }) => c.name),
-    ['IMDB Top', 'Noir', 'Dune (2021)', 'Mine (sam)'],
-  );
+  const names = async () =>
+    (await (await app.request(`/${user.id}/manifest.json`)).json()).catalogs.map((c: { name: string }) => c.name);
+  const restart = (n: number) => import(`../src/db.ts?restart=${n}`);
+  const db = new DatabaseSync(join(config.dataDir, 'traktio.db'));
+  db.exec('PRAGMA user_version = 0');
+  db.close();
+  await restart(1);
+  assert.deepEqual(await names(), ['IMDB Top', 'Noir', 'Dune (2021)', 'Mine (sam)']);
+  saveRows(user.id, [listRow('sam', 'Best of (sam)')]);
+  await restart(2);
+  assert.deepEqual(await names(), ['Best of (sam)'], 'names are only cleaned once');
 });
 
 test('lists added at the same time are all kept, each once', async () => {

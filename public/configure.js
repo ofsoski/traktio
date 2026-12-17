@@ -269,6 +269,7 @@ function toRows() {
       sort: list.sort,
       hideWatched: list.hideWatched,
       removed: list.removed,
+      liked: list.liked,
       enabled,
     })),
   );
@@ -583,12 +584,14 @@ async function refresh() {
     const fresh = await fetchJson('/api/rows');
     const key = (row) => `${row.type}:${row.id}`;
     const current = toRows();
-    const freshKeys = new Set(fresh.map(key));
+    const freshRows = new Map(fresh.map((row) => [key(row), row]));
     const currentKeys = new Set(current.map(key));
     const knownIds = new Set(current.map((row) => row.id));
     const added = new Set(fresh.filter((row) => !knownIds.has(row.id)).map((row) => row.id)).size;
     setLists([
-      ...current.filter((row) => freshKeys.has(key(row))),
+      ...current
+        .filter((row) => freshRows.has(key(row)))
+        .map((row) => ({ ...row, liked: freshRows.get(key(row)).liked })),
       ...fresh.filter((row) => !currentKeys.has(key(row))),
     ]);
     for (const url of posters.keys()) if (url.startsWith('/api/preview/')) posters.delete(url);
@@ -666,6 +669,8 @@ function updateRow(key) {
 
 const findPublic = ({ user, id }) => lists.find((list) => list.id === `list.${user}.${id}`);
 
+let adding = Promise.resolve();
+
 async function addPublic(list) {
   try {
     await fetchJson('/api/public-lists', {
@@ -681,14 +686,17 @@ async function addPublic(list) {
   const known = findPublic(list);
   await refresh();
   const added = findPublic(list);
-  if (added && !known) {
+  if (!added) {
+    updateRow(listKey(list));
+    $('status').textContent = `Added “${list.name}”, but couldn’t load it. Reload the page to see it.`;
+    return;
+  }
+  if (!known) {
     lists.splice(lists.indexOf(added), 1);
     lists.splice(lists.findLastIndex(isOn) + 1, 0, added);
   }
-  if (added) {
-    added.removed = undefined;
-    if (!isOn(added)) setVisible(added, true);
-  }
+  added.removed = undefined;
+  if (!isOn(added)) setVisible(added, true);
   change();
   updateRow(listKey(list));
   $('status').textContent = `Added “${list.name}”. Save to show it in Stremio.`;
@@ -752,7 +760,7 @@ function publicRow(list) {
     `${list.user === 'null' ? '' : `${list.user} · `}${list.itemCount.toLocaleString('en')} titles · ${compact.format(list.likes)} likes`;
   const controls = el.querySelector('.controls');
   const added = findPublic(list);
-  if (added && !added.removed) {
+  if (added && isOn(added)) {
     controls.append(
       likeButton(list, added),
       button({
@@ -770,7 +778,7 @@ function publicRow(list) {
       title: 'Add list',
       onclick: () => {
         add.disabled = true;
-        addPublic(list);
+        adding = adding.then(() => addPublic(list));
       },
     });
     controls.append(add);
