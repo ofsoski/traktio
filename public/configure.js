@@ -403,7 +403,10 @@ function optionsMenu(list) {
 }
 
 function moveList(from, to) {
-  if (to < 0 || to >= lists.length || from === to) return;
+  const shown = lists.filter(isOn).length;
+  const [first, last] = isOn(lists[from]) ? [0, shown - 1] : [shown, lists.length - 1];
+  to = Math.min(last, Math.max(first, to));
+  if (from === to) return;
   const [list] = lists.splice(from, 1);
   lists.splice(to, 0, list);
   change();
@@ -593,6 +596,10 @@ async function loadPublic({ reset = false } = {}) {
     lists = (await fetchJson(`/api/public-lists?${query}`)).lists;
   } catch (err) {
     if (token !== browse.token) return;
+    if (reset) {
+      Object.assign(browse, { lists: [], open: null });
+      renderPublic();
+    }
     $('public-status').textContent = `Couldn’t load lists: ${err.message}`;
     finishLoading();
     return;
@@ -633,6 +640,12 @@ function setOpen(key) {
   if (key) updateRow(key);
 }
 
+function setPublicVisible({ user, id }, visible) {
+  const list = lists.find((l) => l.id === `list.${user}.${id}`);
+  if (list && isOn(list) !== visible) setVisible(list, visible);
+  change();
+}
+
 async function addPublic(list, like) {
   try {
     await fetchJson('/api/public-lists', {
@@ -648,7 +661,7 @@ async function addPublic(list, like) {
   setOpen(null);
   updateRow(listKey(list));
   await refresh();
-  markUnsaved();
+  setPublicVisible(list, true);
   $('status').textContent = `Added “${list.name}”${like ? ' and liked it on Trakt' : ''}. Save to show it in Stremio.`;
 }
 
@@ -664,7 +677,7 @@ async function removePublic(list) {
   list.added = false;
   updateRow(listKey(list));
   await refresh();
-  markUnsaved();
+  setPublicVisible(list, false);
   $('status').textContent = `Removed “${list.name}”. Save to update Stremio.`;
 }
 

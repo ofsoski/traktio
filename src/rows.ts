@@ -1,4 +1,4 @@
-import { listPath, titleWithOwner, toRef } from './publicLists.ts';
+import { listPath, titleWithOwner, toRef, type TraktList } from './publicLists.ts';
 import { TraktError, type Trakt } from './trakt.ts';
 import {
   HIDEABLE,
@@ -40,12 +40,6 @@ interface Media {
 interface Item {
   movie?: Media | null;
   show?: Media | null;
-}
-
-interface TraktList {
-  name: string;
-  ids: { trakt: number };
-  user: { ids: { slug?: string | null } };
 }
 
 interface SmartList {

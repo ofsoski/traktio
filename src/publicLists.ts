@@ -21,7 +21,7 @@ export const listPath = (user: string, id: string) =>
   user === NO_OWNER ? `/lists/${id}` : `/users/${user}/lists/${id}`;
 export const titleWithOwner = ({ user, name }: PublicList) => (user === NO_OWNER ? name : `${name} (${user})`);
 
-interface TraktList {
+export interface TraktList {
   name: string;
   item_count?: number;
   likes?: number;
@@ -68,7 +68,7 @@ export function listItems(trakt: Trakt, user: string, id: string, viewer: string
         movie?: { title: string; ids: { imdb?: string | null } };
         show?: { title: string; ids: { imdb?: string | null } };
       }[]
-    >(`${listPath(user, id)}/items?page=1&limit=${ITEMS_PER_LIST}`);
+    >(`${listPath(user, id)}/items/movie,show?page=1&limit=${ITEMS_PER_LIST}`);
     return (Array.isArray(items) ? items : []).flatMap((item): ListItem[] => {
       const media = item.movie ?? item.show;
       const imdb = media?.ids.imdb;

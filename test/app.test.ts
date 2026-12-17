@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { app } from '../src/app.ts';
-import { saveRows, upsertUser } from '../src/db.ts';
+import { getUser, saveRows, upsertUser } from '../src/db.ts';
 import { mergeRows } from '../src/rows.ts';
 import type { Row } from '../src/types.ts';
 
@@ -204,7 +204,7 @@ function traktStub(likes: string[] = []) {
     if (path === '/search/list') return Response.json([{ type: 'list', list: listJson('Noir', 'sam', 22) }]);
     if (path === '/users/gone/lists/9') return new Response('', { status: 404 });
     if (path === '/users/gary/lists/11') return Response.json(listJson('A24', 'gary', 11));
-    if (path === '/users/gary/lists/11/items')
+    if (path === '/users/gary/lists/11/items/movie,show')
       return Response.json([
         { movie: { title: 'One', ids: { imdb: 'tt1' } } },
         { show: { title: 'Two', ids: { imdb: 'tt2' } } },
@@ -343,9 +343,57 @@ test('a list whose owner has no Trakt slug can be previewed, added, liked and se
   assert.equal(catalog.metas[0].id, 'tt1');
   assert.deepEqual(
     [...new Set(paths)],
-    ['GET /lists/44/items', 'GET /lists/44', 'POST /lists/44/like', 'GET /lists/44/items/movie,show/rank/asc'],
+    [
+      'GET /lists/44/items/movie,show',
+      'GET /lists/44',
+      'POST /lists/44/like',
+      'GET /lists/44/items/movie,show/rank/asc',
+    ],
   );
   assert.equal((await api(`/api/public-lists/${card.user}/44`, 'DELETE')).status, 204);
   assert.equal((await browse()).added, false);
   fetchMock.mock.restore();
+});
+
+test('names saved with a "(null)" owner are cleaned up when the app starts', async () => {
+  saveRows(user.id, [row('list.null.7', { name: 'IMDB Top (null)' }), row('list.sam.8', { name: 'Noir (sam)' })]);
+  const restarted = '../src/db.ts?restarted';
+  await import(restarted);
+  const manifest = await (await app.request(`/${user.id}/manifest.json`)).json();
+  assert.deepEqual(
+    manifest.catalogs.map((c: { name: string }) => c.name),
+    ['IMDB Top', 'Noir (sam)'],
+  );
+});
+
+test('lists added at the same time are all kept, each once', async () => {
+  const fetchMock = mock.method(globalThis, 'fetch', async (url: string) => {
+    const id = Number(new URL(String(url)).pathname.split('/').pop());
+    return Response.json(listJson(`List ${id}`, 'gary', id));
+  });
+  const add = (owner: string, id: string) => api('/api/public-lists', 'POST', { user: owner, id });
+  await Promise.all([add('gary', '55'), add('gary', '56'), add('null', '55')]);
+  assert.deepEqual(
+    getUser(user.id)
+      ?.lists.map((list) => `${list.user}/${list.id}`)
+      .sort(),
+    ['gary/55', 'gary/56'],
+  );
+  for (const id of ['55', '56']) await api(`/api/public-lists/gary/${id}`, 'DELETE');
+  fetchMock.mock.restore();
+});
+
+test('only a refused token asks the user to reconnect, not a Trakt outage', async () => {
+  const reconnect = async (name: string, status: number) => {
+    const expired = upsertUser(
+      { slug: name, uuid: `${name}-uuid` },
+      { accessToken: 'old', refreshToken: 'r', expiresAt: 0 },
+    );
+    const fetchMock = mock.method(globalThis, 'fetch', async () => new Response('', { status }));
+    const me = await (await app.request('/api/me', { headers: { Cookie: `uid=${expired.id}` } })).json();
+    fetchMock.mock.restore();
+    return me.reconnect;
+  };
+  assert.equal(await reconnect('outage', 503), false);
+  assert.equal(await reconnect('refused', 400), true);
 });

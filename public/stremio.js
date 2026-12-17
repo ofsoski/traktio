@@ -181,6 +181,8 @@ function forgetStremio() {
   Object.assign(stremio, { auth: null, addons: null, synced: '', continueWatching: [] });
   stremio.live.clear();
   stremio.expanded.clear();
+  $('stremio-link').hidden = true;
+  $('stremio-link-btn').hidden = false;
   render();
 }
 
@@ -196,7 +198,8 @@ function mergeCollection(remote) {
   const loaded = new Set(JSON.parse(stremio.synced).map((addon) => addon.transportUrl));
   const remoteUrls = new Set(remote.map((addon) => addon.transportUrl));
   const kept = stremio.addons.filter(
-    (addon) => !addon.removed && (remoteUrls.has(addon.transportUrl) || !loaded.has(addon.transportUrl)),
+    (addon) =>
+      !addon.removed && (isOurs(addon) || remoteUrls.has(addon.transportUrl) || !loaded.has(addon.transportUrl)),
   );
   const keptUrls = new Set(kept.map((addon) => addon.transportUrl));
   const installedElsewhere = remote.filter(

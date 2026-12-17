@@ -179,7 +179,7 @@ app.get('/api/me', async (c) => {
   if (!user) return c.json({ error: 'Not connected' }, 401);
   const reconnect = await traktFor(user).then(
     () => false,
-    () => true,
+    (err) => err instanceof TraktError && err.status < 500,
   );
   return c.json({
     traktUser: user.traktSlug,
@@ -343,13 +343,13 @@ app.post('/api/public-lists', async (c) => {
   if (!user) return c.json({ error: 'Not connected' }, 401);
   const body = (await c.req.json().catch(() => undefined)) as Record<string, unknown> | undefined;
   if (!body || !isListRef(body.user, body.id)) return c.json({ error: 'Expected a list user and id' }, 400);
-  const rest = user.lists.filter((list) => !(list.user === body.user && list.id === body.id));
-  if (rest.length >= MAX_ADDED_LISTS) return c.json({ error: `You can add up to ${MAX_ADDED_LISTS} lists` }, 400);
   const list = await fetchList(await traktFor(user), body.user, body.id as string).catch((err) => {
     if (err instanceof TraktError && (err.status === 403 || err.status === 404)) return undefined;
     throw err;
   });
   if (!list) return c.json({ error: 'That list is private or no longer exists' }, 404);
+  const rest = (getUser(user.id)?.lists ?? []).filter(({ id }) => id !== list.id);
+  if (rest.length >= MAX_ADDED_LISTS) return c.json({ error: `You can add up to ${MAX_ADDED_LISTS} lists` }, 400);
   saveLists(user.id, [...rest, list]);
   discoveredCache.delete(user.id);
   if (body.like === true)

@@ -55,6 +55,8 @@ if (!columns.some((column) => column.name === 'lists')) {
   db.exec(`ALTER TABLE users ADD COLUMN lists TEXT NOT NULL DEFAULT '[]'`);
 }
 
+db.exec(`UPDATE users SET "rows" = replace("rows", ' (null)"', '"') WHERE instr("rows", ' (null)"')`);
+
 const statements = {
   byId: db.prepare('SELECT * FROM users WHERE id = ?'),
   byTraktUuid: db.prepare('SELECT id FROM users WHERE trakt_uuid = ?'),
