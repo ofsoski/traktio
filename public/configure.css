@@ -1234,9 +1234,23 @@ body.dirty .save {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.added {
+.like {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
   color: var(--muted);
   font-size: 13px;
+}
+.like:hover:enabled {
+  color: var(--text);
+}
+.like.liked svg {
+  color: var(--accent);
+  fill: currentColor;
+}
+.menu .danger {
+  color: var(--error);
 }
 .hint {
   color: var(--muted);
@@ -1265,6 +1279,13 @@ body.dirty .save {
   }
   #list-search {
     flex-basis: 100%;
+  }
+  .like {
+    padding: 8px;
+    margin: 0;
+  }
+  .like span {
+    display: none;
   }
   .list-info span {
     white-space: normal;

@@ -31,6 +31,8 @@ const ICONS = {
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   warning:
     '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  heart:
+    '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
   restore: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
   auto: '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>',
   light:
@@ -247,6 +249,7 @@ function toLists(rows) {
         sort: row.sort,
         hideWatched: row.hideWatched,
         removed: row.removed,
+        liked: row.liked,
         types: {},
       });
     }
@@ -395,14 +398,28 @@ function optionsMenu(list) {
       }),
     );
   }
+  if (REMOVABLE.includes(list.source.kind)) {
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'danger';
+    remove.setAttribute('role', 'menuitem');
+    remove.innerHTML = `<span>Remove list</span>${icon('trash', 14)}`;
+    remove.onclick = () => {
+      openMenu = null;
+      removeList(list);
+    };
+    section(remove);
+  }
   wrap.append(menu);
   requestAnimationFrame(() => {
     const anchor = toggle.getBoundingClientRect();
     const below = $('footer').getBoundingClientRect().top - anchor.bottom - 14;
     const above = anchor.top - 14;
-    const up = menu.offsetHeight > below && above > below;
-    menu.classList.toggle('up', up);
-    menu.style.maxHeight = `${up ? above : below}px`;
+    const height = menu.offsetHeight;
+    if (height > below && height <= above) return menu.classList.add('up');
+    const lift = Math.min(Math.max(0, height - below), anchor.bottom);
+    menu.style.top = `calc(100% + ${6 - lift}px)`;
+    menu.style.maxHeight = `${below + lift}px`;
   });
   return wrap;
 }
@@ -450,16 +467,6 @@ function listRow(list, index, number) {
   };
 
   el.querySelector('.controls').append(
-    ...(REMOVABLE.includes(list.source.kind)
-      ? [
-          button({
-            iconName: 'trash',
-            title: 'Remove from Traktio (stays on Trakt)',
-            focusKey: `remove:${list.id}`,
-            onclick: () => removeList(list),
-          }),
-        ]
-      : []),
     optionsMenu(list),
     button({
       iconName: on ? 'eye' : 'eyeOff',
@@ -688,6 +695,34 @@ async function addPublic(list) {
   $('status').textContent = `Added “${list.name}”. Save to show it in Stremio.`;
 }
 
+async function likePublic(list, added) {
+  try {
+    await fetchJson(`/api/public-lists/${encodeURIComponent(list.user)}/${encodeURIComponent(list.id)}/like`, {
+      method: 'POST',
+    });
+    added.liked = true;
+    $('status').textContent = `Liked “${list.name}” on Trakt.`;
+  } catch (err) {
+    $('status').textContent = `Couldn’t like “${list.name}”: ${err.message}`;
+  }
+  updateRow(listKey(list));
+}
+
+function likeButton(list, added) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'like' + (added.liked ? ' liked' : '');
+  b.disabled = Boolean(added.liked);
+  b.innerHTML = `${icon('heart', 14)}<span></span>`;
+  b.title = b.lastChild.textContent = added.liked ? 'Liked' : 'Like on Trakt';
+  b.setAttribute('aria-label', b.title);
+  b.onclick = () => {
+    b.disabled = true;
+    likePublic(list, added);
+  };
+  return b;
+}
+
 function publicRow(list) {
   const el = document.createElement('li');
   el.className = 'row public';
@@ -724,15 +759,11 @@ function publicRow(list) {
       removeList(added);
       updateRow(listKey(list));
     };
-    controls.append(
-      Object.assign(document.createElement('span'), { className: 'added', textContent: 'Added' }),
-      remove,
-    );
+    controls.append(likeButton(list, added), remove);
   } else {
     const add = Object.assign(document.createElement('button'), {
       className: 'ghost',
       textContent: 'Add',
-      title: 'Adds it here and likes it on Trakt',
     });
     add.onclick = () => {
       add.disabled = true;

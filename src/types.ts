@@ -62,6 +62,7 @@ export interface Row {
   sort: SortKey;
   hideWatched: boolean;
   removed?: true;
+  liked?: true;
 }
 
 export interface PublicList {

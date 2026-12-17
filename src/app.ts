@@ -351,9 +351,16 @@ app.post('/api/public-lists', async (c) => {
   if (rest.length >= MAX_ADDED_LISTS) return c.json({ error: `You can add up to ${MAX_ADDED_LISTS} lists` }, 400);
   saveLists(user.id, [...rest, list]);
   discoveredCache.delete(user.id);
-  await traktPost(user, `${listPath(list.user, list.id)}/like`, {}).catch((err) =>
-    console.warn(`Like failed for ${list.user}/${list.id}: ${err instanceof Error ? err.message : err}`),
-  );
+  return c.body(null, 204);
+});
+
+app.post('/api/public-lists/:user/:id/like', async (c) => {
+  const user = sessionUser(c);
+  if (!user) return c.json({ error: 'Not connected' }, 401);
+  const { user: owner, id } = c.req.param();
+  if (!isListRef(owner, id)) return c.json({ error: 'Unknown list' }, 400);
+  await traktPost(user, `${listPath(owner, id)}/like`, {});
+  discoveredCache.delete(user.id);
   return c.body(null, 204);
 });
 

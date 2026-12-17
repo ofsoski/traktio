@@ -276,23 +276,32 @@ test('a list one user previews is never shown to another', async () => {
   fetchMock.mock.restore();
 });
 
-test('a list is still added when Trakt refuses the like', async () => {
-  const fetchMock = mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) =>
-    init?.method === 'POST' ? new Response('', { status: 422 }) : Response.json(listJson('Mine', 'tester', 33)),
-  );
-  assert.equal((await api('/api/public-lists', 'POST', { user: 'tester', id: '33' })).status, 204);
-  const rows = await (await api('/api/rows')).json();
-  assert.ok(rows.some((r: Row) => r.id === 'list.tester.33'));
-  saveLists(user.id, []);
+test('a like Trakt refuses is reported, and liked lists are marked', async () => {
+  let status = 422;
+  const fetchMock = mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') return new Response(status === 204 ? null : '', { status });
+    const likes = new URL(String(url)).pathname === '/users/likes/lists' && status === 204;
+    return Response.json(likes ? [{ list: listJson('Mine', 'sam', 33) }] : []);
+  });
+  const like = async () => (await api('/api/public-lists/sam/33/like', 'POST')).status;
+  assert.equal(await like(), 502);
+  status = 204;
+  assert.equal(await like(), 204);
+  const rows: Row[] = await (await api('/api/rows')).json();
+  assert.equal(rows.find((r) => r.id === 'list.sam.33')?.liked, true);
+  assert.equal(rows.find((r) => r.id === 'watchlist')?.liked, undefined);
   fetchMock.mock.restore();
 });
 
-test('adding a public list makes it a row and likes it on Trakt', async () => {
+test('adding a public list makes it a row, and liking it is a separate step', async () => {
   const likes: string[] = [];
   const fetchMock = traktStub(likes);
   assert.equal((await api('/api/public-lists', 'POST', { user: '../x', id: '11' })).status, 400);
   assert.equal((await api('/api/public-lists', 'POST', { user: 'gone', id: '9' })).status, 404);
   assert.equal((await api('/api/public-lists', 'POST', { user: 'gary', id: '11' })).status, 204);
+  assert.deepEqual(likes, []);
+  assert.equal((await api('/api/public-lists/gary/11/like', 'POST')).status, 204);
+  assert.equal((await api('/api/public-lists/..%2Fx/11/like', 'POST')).status, 400);
   assert.deepEqual(likes, ['/users/gary/lists/11/like']);
   const rows = await (await api('/api/rows')).json();
   const added = rows.filter((r: Row) => r.id === 'list.gary.11');
@@ -323,6 +332,7 @@ test('a list whose owner has no Trakt slug can be previewed, added, liked and se
   });
   const [card] = (await (await api('/api/public-lists?kind=trending')).json()).lists;
   assert.equal((await api('/api/public-lists', 'POST', { user: card.user, id: card.id })).status, 204);
+  assert.equal((await api(`/api/public-lists/${card.user}/${card.id}/like`, 'POST')).status, 204);
 
   const rows: Row[] = await (await api('/api/rows')).json();
   const added = rows.find((r) => r.source.kind === 'list' && r.source.id === '44');
