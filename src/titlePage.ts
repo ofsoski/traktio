@@ -92,7 +92,7 @@ const compact = (count: number, unit: number, suffix: string) =>
   `${(count / unit).toFixed(count >= unit * 10 ? 0 : 1).replace(/\.0$/, '')}${suffix}`;
 
 const formatCount = (count: number) =>
-  count >= 1_000_000 ? compact(count, 1_000_000, 'M') : count >= 1000 ? compact(count, 1000, 'k') : String(count);
+  count >= 999_500 ? compact(count, 1_000_000, 'M') : count >= 1000 ? compact(count, 1000, 'k') : String(count);
 
 const formatDate = (iso?: string) =>
   iso

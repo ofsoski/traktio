@@ -641,7 +641,7 @@ test('Trakt stats show counts, and the top comment skips spoilers', async () => 
   await api('/api/settings', 'PUT', { ...OFF, communityStats: true, topComment: true });
   const fetchMock = traktRoutes({
     'cinemeta.strem.io/meta/movie/tt41.json': { meta: { id: 'tt41', name: 'Film', description: 'A film.' } },
-    '/movies/tt41/stats': { watchers: 48_200, plays: 9_007_000, lists: 9_100, collectors: 1, comments: 2, votes: 5 },
+    '/movies/tt41/stats': { watchers: 48_200, plays: 999_600, lists: 9_100, collectors: 1, comments: 2, votes: 5 },
     '/movies/tt41/comments': [
       { comment: 'The twist is he was dead', spoiler: true, user: { username: 'amy' } },
       { comment: 'Gorgeous film.', spoiler: false, user: { username: 'sam' } },
@@ -651,7 +651,7 @@ test('Trakt stats show counts, and the top comment skips spoilers', async () => 
   const { meta } = await (await app.request(`/${user.id}/meta/movie/tt41.json`)).json();
   assert.deepEqual(
     meta.links.map((l: { category: string; name: string }) => [l.category, l.name]),
-    [['Trakt', '48k watchers · 9M plays · 9.1k lists']],
+    [['Trakt', '48k watchers · 1M plays · 9.1k lists']],
   );
   assert.equal(meta.description, 'A film.\n\n“Gorgeous film.” — sam (Trakt)');
   fetchMock.mock.restore();
@@ -719,5 +719,16 @@ test('stats and the top comment are separate settings', async () => {
   const { meta } = await (await app.request(`/${user.id}/meta/movie/tt42.json`)).json();
   assert.equal(meta.description, 'A film.\n\n“Lovely.” — sam (Trakt)');
   assert.deepEqual(meta.links, []);
+  fetchMock.mock.restore();
+});
+
+test('the stream list offers to undo the last play of a rewatched movie', async () => {
+  await api('/api/settings', 'PUT', { ...OFF, markWatched: true });
+  const fetchMock = traktRoutes({ '/sync/watched/movies': [{ plays: 3, movie: { ids: { imdb: 'tt81' } } }] });
+  const { streams } = await (await app.request(`/${user.id}/stream/movie/tt81.json`)).json();
+  assert.deepEqual(
+    streams.map((s: { title: string }) => s.title),
+    ['✓ Watched 3 times · Undo last play'],
+  );
   fetchMock.mock.restore();
 });
