@@ -98,6 +98,7 @@ export async function discoverRows(trakt: Trakt, added: PublicList[] = []): Prom
     ...rowsFor({ kind: 'calendar' }, 'calendar', 'Airing This Week', ['series'], ['series']),
     ...rowsFor({ kind: 'watchlist' }, 'watchlist', 'Watchlist', ALL_TYPES, ['all']),
     ...rowsFor({ kind: 'history' }, 'history', 'Recently Watched', ALL_TYPES, []),
+    ...rowsFor({ kind: 'friends' }, 'friends', 'Friends Activity', ALL_TYPES, []),
     ...rowsFor({ kind: 'favorites' }, 'favorites', 'Favorites', ALL_TYPES, []),
     ...rowsFor({ kind: 'collection' }, 'collection', 'Collection', ALL_TYPES, []),
     ...smart.flatMap((list) => {
@@ -215,6 +216,38 @@ async function airingThisWeek(trakt: Trakt): Promise<Item[]> {
   return [...shows.values()];
 }
 
+const MAX_FRIENDS = 20;
+const FRIEND_HISTORY = 20;
+
+async function friendsActivity(trakt: Trakt, type: RowType): Promise<Item[]> {
+  const friends = asArray(await trakt<{ user: { ids: { slug?: string | null } } }[]>('/users/me/friends'))
+    .flatMap(({ user }) => (user.ids.slug ? [user.ids.slug] : []))
+    .slice(0, MAX_FRIENDS);
+  const path = type === 'all' ? '' : `/${PLURAL[type]}`;
+  const histories = await Promise.all(
+    friends.map((slug) =>
+      trakt<(Item & { watched_at: string })[]>(
+        `/users/${encodeURIComponent(slug)}/history${path}?limit=${FRIEND_HISTORY}`,
+      )
+        .then(asArray)
+        .catch((err) => {
+          if (err instanceof TraktError && [401, 403, 404].includes(err.status)) return [];
+          throw err;
+        }),
+    ),
+  );
+  const seen = new Set<string>();
+  return histories
+    .flat()
+    .sort((a, b) => Date.parse(b.watched_at) - Date.parse(a.watched_at))
+    .filter((item) => {
+      const imdb = (item.movie ?? item.show)?.ids.imdb;
+      if (!imdb || seen.has(imdb)) return false;
+      seen.add(imdb);
+      return true;
+    });
+}
+
 function fetchItems(trakt: Trakt, row: Row, page: number): Promise<Item[]> {
   const { source, type } = row;
   const query = `page=${page}&limit=${TRAKT_PAGE_SIZE}`;
@@ -246,6 +279,8 @@ function fetchItems(trakt: Trakt, row: Row, page: number): Promise<Item[]> {
       return trakt<Item[]>(`/sync/progress/up_next?${query}`).then(asArray);
     case 'calendar':
       return page > 1 ? Promise.resolve([]) : airingThisWeek(trakt);
+    case 'friends':
+      return page > 1 ? Promise.resolve([]) : friendsActivity(trakt, type);
     case 'recommendations':
       if (page > 1) return Promise.resolve([]);
       return perType(type, (t) => trakt(`/recommendations/${PLURAL[t]}?limit=100&ignore_collected=true`));

@@ -1223,6 +1223,33 @@ async function connect() {
   setTimeout(poll, device.interval * 1000);
 }
 
+const PREVIEW_HIDDEN = 'traktio.preview-hidden';
+let peeking = [];
+
+function renderTitlePreview() {
+  for (const el of document.querySelectorAll('#title-preview [data-for]')) {
+    const on = settings[el.dataset.for];
+    const peek = peeking.includes(el.dataset.for);
+    el.hidden = !on && !peek;
+    el.classList.toggle('hinted', peek);
+    el.classList.toggle('off', !on);
+  }
+  for (const row of document.querySelectorAll('#title-preview .tp-link:has(i[data-for])'))
+    row.hidden = !row.querySelector('i[data-for]:not([hidden])');
+  const box = $('title-preview');
+  const target = box.querySelector('.hinted');
+  if (
+    target &&
+    (target.offsetTop < box.scrollTop || target.offsetTop + target.offsetHeight > box.scrollTop + box.clientHeight)
+  )
+    box.scrollTo({ top: target.offsetTop - 16, behavior: 'smooth' });
+}
+
+function peekAt(row) {
+  peeking = row ? [...row.querySelectorAll('[data-setting]')].map((input) => input.dataset.setting) : [];
+  renderTitlePreview();
+}
+
 function showView(view) {
   $('rows-view').hidden = $('select').hidden = view !== 'rows';
   $('public-view').hidden = view !== 'public';
@@ -1232,15 +1259,19 @@ function showView(view) {
   } else if (view === 'public') renderPublic();
   $('stremio-view').hidden = view !== 'stremio';
   $('settings-view').hidden = view !== 'settings';
+  $('board').hidden = $('app-search').hidden = view === 'settings';
+  $('title-preview').hidden = view !== 'settings';
   $('undo').hidden = !history.length || !onListTabs();
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view);
 }
 
-function togglePreview() {
-  const open = document.body.classList.toggle('show-preview');
+function togglePreview(open = !document.body.classList.contains('show-preview')) {
+  document.body.classList.toggle('show-preview', open);
+  store.set(PREVIEW_HIDDEN, !open);
   $('preview-toggle').setAttribute('aria-expanded', open);
-  $('preview-toggle').firstElementChild.innerHTML = icon(open ? 'up' : 'down');
-  $('preview-toggle').lastElementChild.textContent = open ? 'Hide preview' : 'Show preview';
+  const action = $('preview-toggle').querySelector('.preview-toggle-action');
+  action.innerHTML = icon(open ? 'up' : 'down');
+  action.prepend(open ? 'Hide' : 'Show');
 }
 
 function setupInstall() {
@@ -1300,16 +1331,22 @@ async function init() {
 
   manifestUrl = me.manifestUrl;
   settings = me.settings;
+  for (const row of document.querySelectorAll('#settings-view .row')) {
+    row.onmouseenter = row.onfocusin = () => peekAt(row);
+    row.onmouseleave = row.onfocusout = () => peekAt(null);
+  }
   for (const input of document.querySelectorAll('[data-setting]')) {
     const { setting } = input.dataset;
     input.checked = settings[setting];
     input.onchange = () => {
       settings[setting] = input.checked;
+      renderTitlePreview();
       const placed = !input.checked || input.dataset.aboveCinemeta === undefined || keepAboveCinemeta();
       change();
       if (!placed) $('status').textContent = 'Connect Stremio to move Traktio above Cinemeta, or move it in Stremio.';
     };
   }
+  renderTitlePreview();
   $('account').hidden = false;
   $('user').textContent = me.traktUser;
   $('trakt-link').href = $('manage').href = `https://app.trakt.tv/users/${encodeURIComponent(me.traktUser)}/lists`;
@@ -1334,7 +1371,8 @@ async function init() {
   $('undo').onclick = undo;
   $('select').onclick = () => setSelecting(true);
   for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => showView(b.dataset.view);
-  $('preview-toggle').onclick = togglePreview;
+  $('preview-toggle').onclick = () => togglePreview();
+  if (store.get(PREVIEW_HIDDEN)) togglePreview(false);
   setupPublic();
 
   try {
