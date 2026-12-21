@@ -1223,6 +1223,23 @@ async function connect() {
   setTimeout(poll, device.interval * 1000);
 }
 
+let peeking = [];
+
+function renderTitlePreview() {
+  for (const el of document.querySelectorAll('#title-preview [data-for]')) {
+    const on = settings[el.dataset.for];
+    const peek = peeking.includes(el.dataset.for);
+    el.hidden = !on && !peek;
+    el.classList.toggle('peek', peek);
+    el.classList.toggle('off', !on);
+  }
+}
+
+function peekAt(row) {
+  peeking = row ? [...row.querySelectorAll('[data-setting]')].map((input) => input.dataset.setting) : [];
+  renderTitlePreview();
+}
+
 function showView(view) {
   $('rows-view').hidden = $('select').hidden = view !== 'rows';
   $('public-view').hidden = view !== 'public';
@@ -1232,6 +1249,8 @@ function showView(view) {
   } else if (view === 'public') renderPublic();
   $('stremio-view').hidden = view !== 'stremio';
   $('settings-view').hidden = view !== 'settings';
+  $('board').hidden = $('app-search').hidden = view === 'settings';
+  $('title-preview').hidden = view !== 'settings';
   $('undo').hidden = !history.length || !onListTabs();
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view);
 }
@@ -1300,16 +1319,22 @@ async function init() {
 
   manifestUrl = me.manifestUrl;
   settings = me.settings;
+  for (const row of document.querySelectorAll('#settings-view .row')) {
+    row.onmouseenter = row.onfocusin = () => peekAt(row);
+    row.onmouseleave = row.onfocusout = () => peekAt(null);
+  }
   for (const input of document.querySelectorAll('[data-setting]')) {
     const { setting } = input.dataset;
     input.checked = settings[setting];
     input.onchange = () => {
       settings[setting] = input.checked;
+      renderTitlePreview();
       const placed = !input.checked || input.dataset.aboveCinemeta === undefined || keepAboveCinemeta();
       change();
       if (!placed) $('status').textContent = 'Connect Stremio to move Traktio above Cinemeta, or move it in Stremio.';
     };
   }
+  renderTitlePreview();
   $('account').hidden = false;
   $('user').textContent = me.traktUser;
   $('trakt-link').href = $('manage').href = `https://app.trakt.tv/users/${encodeURIComponent(me.traktUser)}/lists`;
