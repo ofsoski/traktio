@@ -77,6 +77,7 @@ test('settings keep only known boolean values', async () => {
     markWatched: false,
     myActivity: false,
     communityStats: false,
+    topComment: false,
   });
 });
 
@@ -460,13 +461,9 @@ test('a removed public list leaves Stremio on save and can be restored as it was
 test('manifests carry the release version, newer than any earlier per-user version', async () => {
   assert.equal((await (await app.request('/manifest.json')).json()).version, version);
   const mine = (await (await app.request(`/${user.id}/manifest.json`)).json()).version;
-  const parts = (v: string) => v.split('.').map(Number);
-  const earlier = parts(`0.1.${Math.floor(Date.now() / 1000)}`);
-  const diff =
-    parts(mine)
-      .map((n, i) => n - earlier[i])
-      .find((d) => d !== 0) ?? 0;
-  assert.ok(diff > 0, `${mine} sorts above ${earlier.join('.')}`);
+  assert.equal(mine, version);
+  const [major, minor] = mine.split('.').map(Number);
+  assert.ok(major > 0 || minor > 2, `${mine} sorts above the 0.2.<timestamp> versions installed before`);
 });
 
 test('unliking a list keeps it in Traktio', async () => {
@@ -516,6 +513,7 @@ const OFF = {
   markWatched: false,
   myActivity: false,
   communityStats: false,
+  topComment: false,
 };
 
 const HISTORY_CHANGED = { added: { movies: 1, episodes: 1 }, deleted: { movies: 1, episodes: 1 } };
@@ -587,7 +585,7 @@ test('the stream list marks an episode watched once, then removes only its last 
   ]);
   watched = true;
   const [unmark] = await streams();
-  assert.equal(unmark.title, '✓ Episode watched · Remove last play');
+  assert.equal(unmark.title, '✓ Episode watched · Mark unwatched');
   await app.request(new URL(unmark.url).pathname);
   assert.deepEqual(posts['/sync/history/remove'], [{ ids: [555] }]);
   fetchMock.mock.restore();
@@ -615,14 +613,11 @@ test('a movie page shows your plays and rating, and removes the last play', asyn
       .filter((l: { category: string }) => l.category === category)
       .map((l: { name: string; url: string }) => [l.name, l.url]);
   assert.deepEqual(links('Your Trakt'), [
-    ['Watched 2 times · 3 Mar 2026', 'https://trakt.tv/movies/film'],
+    ['✓ Watched 2 times · 3 Mar 2026 · Undo last play', 'stremio:///detail/movie/traktio:unwatched:tt31'],
     ['Your rating ★★★★', 'https://trakt.tv/movies/film'],
   ]);
-  assert.deepEqual(links('Trakt watched'), [
-    ['✓ Watched · Remove last play', 'stremio:///detail/movie/traktio:unwatched:tt31'],
-  ]);
   const done = await (await app.request(`/${user.id}/meta/movie/traktio:unwatched:tt31.json`)).json();
-  assert.equal(done.meta.name, 'Last play removed from Trakt');
+  assert.equal(done.meta.name, 'Removed from your Trakt history');
   assert.deepEqual(posts['/sync/history/remove'], [{ ids: [777] }]);
   fetchMock.mock.restore();
 });
@@ -642,11 +637,11 @@ test('a show page shows how many episodes you have watched', async () => {
   fetchMock.mock.restore();
 });
 
-test('community stats show counts, and the top comment skips spoilers', async () => {
-  await api('/api/settings', 'PUT', { ...OFF, communityStats: true });
+test('Trakt stats show counts, and the top comment skips spoilers', async () => {
+  await api('/api/settings', 'PUT', { ...OFF, communityStats: true, topComment: true });
   const fetchMock = traktRoutes({
     'cinemeta.strem.io/meta/movie/tt41.json': { meta: { id: 'tt41', name: 'Film', description: 'A film.' } },
-    '/movies/tt41/stats': { watchers: 48_200, plays: 120_000, lists: 9_100, collectors: 1, comments: 2, votes: 5 },
+    '/movies/tt41/stats': { watchers: 48_200, plays: 999_600, lists: 9_100, collectors: 1, comments: 2, votes: 5 },
     '/movies/tt41/comments': [
       { comment: 'The twist is he was dead', spoiler: true, user: { username: 'amy' } },
       { comment: 'Gorgeous film.', spoiler: false, user: { username: 'sam' } },
@@ -656,9 +651,9 @@ test('community stats show counts, and the top comment skips spoilers', async ()
   const { meta } = await (await app.request(`/${user.id}/meta/movie/tt41.json`)).json();
   assert.deepEqual(
     meta.links.map((l: { category: string; name: string }) => [l.category, l.name]),
-    [['Trakt stats', '48k watchers · 120k plays · 9.1k lists']],
+    [['Trakt', '48k watchers · 1M plays · 9.1k lists']],
   );
-  assert.equal(meta.description, 'A film.\n\n“Gorgeous film.” — sam on Trakt');
+  assert.equal(meta.description, 'A film.\n\n“Gorgeous film.” — sam (Trakt)');
   fetchMock.mock.restore();
 });
 
@@ -694,5 +689,46 @@ test('marking watched fails when Trakt has no match for the title', async () => 
   );
   const res = await app.request(`/${user.id}/action/watched/movie/tt61`);
   assert.equal(res.headers.get('Location'), `${config.baseUrl}/actions/failed.mp4`);
+  fetchMock.mock.restore();
+});
+
+test('marking a movie watched again does not add a second play', async () => {
+  await api('/api/settings', 'PUT', { ...OFF, markWatched: true });
+  const posts: Record<string, unknown[]> = {};
+  const fetchMock = traktRoutes({ '/sync/watched/movies': [{ plays: 1, movie: { ids: { imdb: 'tt71' } } }] }, posts);
+  const res = await app.request(`/${user.id}/action/watched/movie/tt71`);
+  assert.equal(res.headers.get('Location'), `${config.baseUrl}/actions/marked-watched.mp4`);
+  assert.equal(posts['/sync/history'], undefined);
+  fetchMock.mock.restore();
+});
+
+test('a watchlist add Trakt cannot match plays the failed clip', async () => {
+  const fetchMock = traktRoutes({}, {}, { added: { movies: 0 }, not_found: { movies: [{ ids: { imdb: 'tt72' } }] } });
+  const res = await app.request(`/${user.id}/action/watchlist-add/movie/tt72`);
+  assert.equal(res.headers.get('Location'), `${config.baseUrl}/actions/failed.mp4`);
+  fetchMock.mock.restore();
+});
+
+test('stats and the top comment are separate settings', async () => {
+  const fetchMock = traktRoutes({
+    'cinemeta.strem.io/meta/movie/tt42.json': { meta: { id: 'tt42', name: 'Film', description: 'A film.' } },
+    '/movies/tt42/stats': { watchers: 10, plays: 20, lists: 30 },
+    '/movies/tt42/comments': [{ comment: 'Lovely.', spoiler: false, user: { username: 'sam' } }],
+  });
+  await api('/api/settings', 'PUT', { ...OFF, topComment: true });
+  const { meta } = await (await app.request(`/${user.id}/meta/movie/tt42.json`)).json();
+  assert.equal(meta.description, 'A film.\n\n“Lovely.” — sam (Trakt)');
+  assert.deepEqual(meta.links, []);
+  fetchMock.mock.restore();
+});
+
+test('the stream list offers to undo the last play of a rewatched movie', async () => {
+  await api('/api/settings', 'PUT', { ...OFF, markWatched: true });
+  const fetchMock = traktRoutes({ '/sync/watched/movies': [{ plays: 3, movie: { ids: { imdb: 'tt81' } } }] });
+  const { streams } = await (await app.request(`/${user.id}/stream/movie/tt81.json`)).json();
+  assert.deepEqual(
+    streams.map((s: { title: string }) => s.title),
+    ['✓ Watched 3 times · Undo last play'],
+  );
   fetchMock.mock.restore();
 });

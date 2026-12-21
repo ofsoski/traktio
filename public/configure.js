@@ -1223,6 +1223,7 @@ async function connect() {
   setTimeout(poll, device.interval * 1000);
 }
 
+const PREVIEW_HIDDEN = 'traktio.preview-hidden';
 let peeking = [];
 
 function renderTitlePreview() {
@@ -1230,9 +1231,18 @@ function renderTitlePreview() {
     const on = settings[el.dataset.for];
     const peek = peeking.includes(el.dataset.for);
     el.hidden = !on && !peek;
-    el.classList.toggle('peek', peek);
+    el.classList.toggle('hinted', peek);
     el.classList.toggle('off', !on);
   }
+  for (const row of document.querySelectorAll('#title-preview .tp-link:has(i[data-for])'))
+    row.hidden = !row.querySelector('i[data-for]:not([hidden])');
+  const box = $('title-preview');
+  const target = box.querySelector('.hinted');
+  if (
+    target &&
+    (target.offsetTop < box.scrollTop || target.offsetTop + target.offsetHeight > box.scrollTop + box.clientHeight)
+  )
+    box.scrollTo({ top: target.offsetTop - 16, behavior: 'smooth' });
 }
 
 function peekAt(row) {
@@ -1255,11 +1265,13 @@ function showView(view) {
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view);
 }
 
-function togglePreview() {
-  const open = document.body.classList.toggle('show-preview');
+function togglePreview(open = !document.body.classList.contains('show-preview')) {
+  document.body.classList.toggle('show-preview', open);
+  store.set(PREVIEW_HIDDEN, !open);
   $('preview-toggle').setAttribute('aria-expanded', open);
-  $('preview-toggle').firstElementChild.innerHTML = icon(open ? 'up' : 'down');
-  $('preview-toggle').lastElementChild.textContent = open ? 'Hide preview' : 'Show preview';
+  const action = $('preview-toggle').querySelector('.preview-toggle-action');
+  action.innerHTML = icon(open ? 'up' : 'down');
+  action.prepend(open ? 'Hide' : 'Show');
 }
 
 function setupInstall() {
@@ -1359,7 +1371,8 @@ async function init() {
   $('undo').onclick = undo;
   $('select').onclick = () => setSelecting(true);
   for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => showView(b.dataset.view);
-  $('preview-toggle').onclick = togglePreview;
+  $('preview-toggle').onclick = () => togglePreview();
+  if (store.get(PREVIEW_HIDDEN)) togglePreview(false);
   setupPublic();
 
   try {
