@@ -1231,9 +1231,16 @@ function renderTitlePreview() {
     const on = settings[el.dataset.for];
     const peek = peeking.includes(el.dataset.for);
     el.hidden = !on && !peek;
-    el.classList.toggle('peek', peek);
+    el.classList.toggle('hinted', peek);
     el.classList.toggle('off', !on);
   }
+  const box = $('title-preview');
+  const target = box.querySelector('.hinted');
+  if (
+    target &&
+    (target.offsetTop < box.scrollTop || target.offsetTop + target.offsetHeight > box.scrollTop + box.clientHeight)
+  )
+    box.scrollTo({ top: target.offsetTop - 16, behavior: 'smooth' });
 }
 
 function peekAt(row) {

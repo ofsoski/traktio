@@ -696,3 +696,20 @@ test('marking watched fails when Trakt has no match for the title', async () => 
   assert.equal(res.headers.get('Location'), `${config.baseUrl}/actions/failed.mp4`);
   fetchMock.mock.restore();
 });
+
+test('marking a movie watched again does not add a second play', async () => {
+  await api('/api/settings', 'PUT', { ...OFF, markWatched: true });
+  const posts: Record<string, unknown[]> = {};
+  const fetchMock = traktRoutes({ '/sync/watched/movies': [{ plays: 1, movie: { ids: { imdb: 'tt71' } } }] }, posts);
+  const res = await app.request(`/${user.id}/action/watched/movie/tt71`);
+  assert.equal(res.headers.get('Location'), `${config.baseUrl}/actions/marked-watched.mp4`);
+  assert.equal(posts['/sync/history'], undefined);
+  fetchMock.mock.restore();
+});
+
+test('a watchlist add Trakt cannot match plays the failed clip', async () => {
+  const fetchMock = traktRoutes({}, {}, { added: { movies: 0 }, not_found: { movies: [{ ids: { imdb: 'tt72' } }] } });
+  const res = await app.request(`/${user.id}/action/watchlist-add/movie/tt72`);
+  assert.equal(res.headers.get('Location'), `${config.baseUrl}/actions/failed.mp4`);
+  fetchMock.mock.restore();
+});

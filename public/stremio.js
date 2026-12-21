@@ -319,6 +319,10 @@ function addonRow(addon, index) {
     toggle.innerHTML = icon(expanded ? 'up' : 'down');
     toggle.prepend(countText);
     toggle.title = expanded ? 'Collapse' : 'Choose rows';
+    toggle.setAttribute(
+      'aria-label',
+      `${countText}. ${expanded ? 'Collapse' : 'Choose rows'} for ${addon.manifest.name}`,
+    );
     toggle.setAttribute('aria-expanded', expanded);
     toggle.dataset.focus = `expand:${key}`;
     toggle.onclick = () => {
