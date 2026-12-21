@@ -301,7 +301,7 @@ function addonRow(addon, index) {
     const warn = Object.assign(document.createElement('span'), { className: 'tip warn' });
     warn.innerHTML =
       `<button type="button" class="tip-btn" aria-label="Warning" aria-describedby="tip-cinemeta">${icon('warning')}</button>` +
-      '<span class="tip-text" id="tip-cinemeta" role="tooltip">Traktio should be above Cinemeta, or its rating and title page chips won’t show.</span>';
+      '<span class="tip-text" id="tip-cinemeta" role="tooltip">Some settings may not work as expected while Traktio is below Cinemeta.</span>';
     el.querySelector('.name').append(warn);
   }
   el.querySelector('.count').textContent = addon.removed

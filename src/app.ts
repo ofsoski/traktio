@@ -397,7 +397,7 @@ const toStremioCatalog = (row: Row) => ({
 const manifestBase = () => ({
   id: 'community.traktio',
   name: 'Traktio',
-  description: 'Trakt lists on your Stremio home screen. Unofficial: not endorsed or certified by Trakt.',
+  description: 'Trakt lists on your Stremio home screen.',
   logo: `${config.baseUrl}/logo.png`,
   types: ['movie', 'series', COMBINED_TYPE],
   stremioAddonsConfig: {

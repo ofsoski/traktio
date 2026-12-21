@@ -6,22 +6,22 @@
 }
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#fbfbfa, #131211);
-  --text: light-dark(#161514, #f2f0ec);
-  --muted: light-dark(#6b6862, #8f8a83);
-  --line: light-dark(#e7e5e2, #262321);
-  --hover: light-dark(#f4f3f1, #1a1817);
-  --track: light-dark(#efeeec, #221f1d);
-  --active: light-dark(#ffffff, #2e2a27);
-  --menu: light-dark(#ffffff, #1c1a18);
-  --menu-line: light-dark(#e2e0dc, #2f2b28);
+  --bg: light-dark(#fafafb, #121216);
+  --text: light-dark(#15141a, #efeff3);
+  --muted: light-dark(#67666f, #8c8b96);
+  --line: light-dark(#e6e5ea, #24232a);
+  --hover: light-dark(#f3f3f6, #19181e);
+  --track: light-dark(#eeedf1, #201f26);
+  --active: light-dark(#ffffff, #2b2a32);
+  --menu: light-dark(#ffffff, #1b1a20);
+  --menu-line: light-dark(#e1e0e6, #2d2c34);
   --error: light-dark(#d13438, #e5484d);
-  --accent: light-dark(#c93a1a, #ff5c39);
-  --on-accent: light-dark(#ffffff, #131211);
-  --screen: light-dark(#e4e2de, #0a0a0a);
-  --screen-text: light-dark(#161514, #f2f0ec);
-  --screen-muted: light-dark(#65625c, #8c8c8c);
-  --tile: light-dark(#d2cfca, #1c1b1a);
+  --accent: light-dark(#7a3fe0, #a77bff);
+  --on-accent: light-dark(#ffffff, #121216);
+  --screen: light-dark(#e2e1e6, #0a0a0c);
+  --screen-text: light-dark(#15141a, #efeff3);
+  --screen-muted: light-dark(#64636c, #8b8a94);
+  --tile: light-dark(#d0cfd6, #1b1b1f);
   --display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
 }
 :root[data-theme='light'] {
@@ -298,7 +298,7 @@ h1 {
   border-radius: 12px;
   overflow: hidden;
   color: #f2f0ec;
-  background: linear-gradient(160deg, #1f1d1b 0%, #121110 55%, #0b0a0a 100%);
+  background: linear-gradient(160deg, #1d1c22 0%, #111115 55%, #0a0a0c 100%);
 }
 .app-main {
   flex: 1;
@@ -323,7 +323,7 @@ h1 {
   color: #f2f0ec;
 }
 .app-frame nav [data-icon='home'] {
-  color: #ff5c39;
+  color: #a77bff;
 }
 .app-frame nav svg {
   width: 20px;
