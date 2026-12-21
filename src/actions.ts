@@ -99,6 +99,11 @@ const progress = perUser(async (user, imdb): Promise<ShowProgress> => {
   };
 });
 
+export const unwatchLabel = (episode: boolean, plays = 1) =>
+  plays > 1
+    ? `✓ Watched ${plays} times · Undo last play`
+    : `✓ ${episode ? 'Episode watched' : 'Watched'} · Mark unwatched`;
+
 export const movieWatch = async (user: User, imdb: string) => (await watchedMovies.get(user)).get(imdb) ?? null;
 export const showProgress = (user: User, imdb: string) => progress.get(user, imdb);
 
@@ -131,6 +136,7 @@ export async function actionStreams(user: User, baseUrl: string, type: StremioTy
     streamActions ? titleState(user, id.imdb) : null,
     markWatched ? isWatched(user, type, id) : null,
   ]);
+  const plays = type === 'movie' && watched ? (await movieWatch(user, id.imdb))?.plays : 1;
   const url = (action: Action, target = id.imdb, stars?: number) =>
     `${baseUrl}/${user.id}/action/${action}/${type}/${target}${stars ? `/${stars}` : ''}`;
   const episode = id.episode !== undefined;
@@ -149,9 +155,7 @@ export async function actionStreams(user: User, baseUrl: string, type: StremioTy
       : [
           {
             name: 'Trakt',
-            title: watched
-              ? `✓ ${episode ? 'Episode watched' : 'Watched'} · Remove last play`
-              : `Mark ${episode ? 'episode ' : ''}as watched`,
+            title: watched ? unwatchLabel(episode, plays) : `Mark ${episode ? 'episode ' : ''}as watched`,
             url: url(watched ? 'unwatched' : 'watched', stremioId),
           },
         ]),

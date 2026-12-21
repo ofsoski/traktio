@@ -1,6 +1,7 @@
 import {
   actionTarget,
   isWatched,
+  unwatchLabel,
   movieWatch,
   runAction,
   showProgress,
@@ -88,8 +89,11 @@ const community = shared(async (user, type, imdb) => {
   return { stats, comment: top ? `“${text}” — ${top.user.username} on Trakt` : null };
 });
 
+const compact = (count: number, unit: number, suffix: string) =>
+  `${(count / unit).toFixed(count >= unit * 10 ? 0 : 1).replace(/\.0$/, '')}${suffix}`;
+
 const formatCount = (count: number) =>
-  count >= 1000 ? `${(count / 1000).toFixed(count >= 10_000 ? 0 : 1)}k` : String(count);
+  count >= 1_000_000 ? compact(count, 1_000_000, 'M') : count >= 1000 ? compact(count, 1000, 'k') : String(count);
 
 const formatDate = (iso?: string) =>
   iso
@@ -119,6 +123,7 @@ export async function titleMeta(user: User, type: StremioType, imdb: string): Pr
     communityStats ? community(user, type, imdb).catch(() => null) : null,
   ]);
   if (!meta) return null;
+  const plays = watched ? (await movieWatch(user, imdb).catch(() => null))?.plays : 1;
   const traktUrl = title?.url ?? `https://trakt.tv/search/imdb/${imdb}`;
   const links = [
     ...(showRatings && title?.rating && title.votes
@@ -149,7 +154,7 @@ export async function titleMeta(user: User, type: StremioType, imdb: string): Pr
       : [
           chip(
             'Trakt watched',
-            watched ? '✓ Watched · Remove last play' : 'Mark as watched',
+            watched ? unwatchLabel(false, plays) : 'Mark as watched',
             type,
             `${ACTION_PREFIX}${watched ? 'unwatched' : 'watched'}:${imdb}`,
           ),
@@ -183,7 +188,7 @@ const CONFIRMATIONS: Record<Action, string> = {
   rate: 'Rating saved to Trakt',
   unrate: 'Rating removed from Trakt',
   watched: 'Marked as watched on Trakt',
-  unwatched: 'Last play removed from Trakt',
+  unwatched: 'Removed from your Trakt history',
 };
 
 /** Runs a chip's action and returns a page confirming it, with a chip back to the title. */

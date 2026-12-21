@@ -587,7 +587,7 @@ test('the stream list marks an episode watched once, then removes only its last 
   ]);
   watched = true;
   const [unmark] = await streams();
-  assert.equal(unmark.title, '✓ Episode watched · Remove last play');
+  assert.equal(unmark.title, '✓ Episode watched · Mark unwatched');
   await app.request(new URL(unmark.url).pathname);
   assert.deepEqual(posts['/sync/history/remove'], [{ ids: [555] }]);
   fetchMock.mock.restore();
@@ -619,10 +619,10 @@ test('a movie page shows your plays and rating, and removes the last play', asyn
     ['Your rating ★★★★', 'https://trakt.tv/movies/film'],
   ]);
   assert.deepEqual(links('Trakt watched'), [
-    ['✓ Watched · Remove last play', 'stremio:///detail/movie/traktio:unwatched:tt31'],
+    ['✓ Watched 2 times · Undo last play', 'stremio:///detail/movie/traktio:unwatched:tt31'],
   ]);
   const done = await (await app.request(`/${user.id}/meta/movie/traktio:unwatched:tt31.json`)).json();
-  assert.equal(done.meta.name, 'Last play removed from Trakt');
+  assert.equal(done.meta.name, 'Removed from your Trakt history');
   assert.deepEqual(posts['/sync/history/remove'], [{ ids: [777] }]);
   fetchMock.mock.restore();
 });
@@ -646,7 +646,7 @@ test('community stats show counts, and the top comment skips spoilers', async ()
   await api('/api/settings', 'PUT', { ...OFF, communityStats: true });
   const fetchMock = traktRoutes({
     'cinemeta.strem.io/meta/movie/tt41.json': { meta: { id: 'tt41', name: 'Film', description: 'A film.' } },
-    '/movies/tt41/stats': { watchers: 48_200, plays: 120_000, lists: 9_100, collectors: 1, comments: 2, votes: 5 },
+    '/movies/tt41/stats': { watchers: 48_200, plays: 9_007_000, lists: 9_100, collectors: 1, comments: 2, votes: 5 },
     '/movies/tt41/comments': [
       { comment: 'The twist is he was dead', spoiler: true, user: { username: 'amy' } },
       { comment: 'Gorgeous film.', spoiler: false, user: { username: 'sam' } },
@@ -656,7 +656,7 @@ test('community stats show counts, and the top comment skips spoilers', async ()
   const { meta } = await (await app.request(`/${user.id}/meta/movie/tt41.json`)).json();
   assert.deepEqual(
     meta.links.map((l: { category: string; name: string }) => [l.category, l.name]),
-    [['Trakt stats', '48k watchers · 120k plays · 9.1k lists']],
+    [['Trakt stats', '48k watchers · 9M plays · 9.1k lists']],
   );
   assert.equal(meta.description, 'A film.\n\n“Gorgeous film.” — sam on Trakt');
   fetchMock.mock.restore();
