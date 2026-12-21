@@ -311,11 +311,23 @@ function addonRow(addon, index) {
       : 'No rows';
 
   const controls = el.querySelector('.controls');
+  const anyShown = shownKeys.size > 0;
   controls.append(
     boardCats.length && !ours && !addon.removed
       ? button({
+          iconName: anyShown ? 'eye' : 'eyeOff',
+          title: anyShown ? 'Hide all rows' : 'Show all rows',
+          focusKey: `catalogs:${key}`,
+          onclick: () => {
+            for (const cat of boardCats) setCatalogVisible(addon, cat, !anyShown);
+            change();
+          },
+        })
+      : placeholder(),
+    boardCats.length && !ours && !addon.removed
+      ? button({
           iconName: expanded ? 'up' : 'down',
-          title: expanded ? 'Hide rows' : 'Show rows',
+          title: expanded ? 'Collapse' : 'Choose rows',
           focusKey: `expand:${key}`,
           onclick: () => {
             if (expanded) stremio.expanded.delete(key);
