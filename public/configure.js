@@ -1223,6 +1223,7 @@ async function connect() {
   setTimeout(poll, device.interval * 1000);
 }
 
+const PREVIEW_HIDDEN = 'traktio.preview-hidden';
 let peeking = [];
 
 function renderTitlePreview() {
@@ -1255,11 +1256,13 @@ function showView(view) {
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view);
 }
 
-function togglePreview() {
-  const open = document.body.classList.toggle('show-preview');
+function togglePreview(open = !document.body.classList.contains('show-preview')) {
+  document.body.classList.toggle('show-preview', open);
+  store.set(PREVIEW_HIDDEN, !open);
   $('preview-toggle').setAttribute('aria-expanded', open);
-  $('preview-toggle').firstElementChild.innerHTML = icon(open ? 'up' : 'down');
-  $('preview-toggle').lastElementChild.textContent = open ? 'Hide preview' : 'Show preview';
+  const action = $('preview-toggle').querySelector('.preview-toggle-action');
+  action.innerHTML = icon(open ? 'up' : 'down');
+  action.prepend(open ? 'Hide' : 'Show');
 }
 
 function setupInstall() {
@@ -1359,7 +1362,8 @@ async function init() {
   $('undo').onclick = undo;
   $('select').onclick = () => setSelecting(true);
   for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => showView(b.dataset.view);
-  $('preview-toggle').onclick = togglePreview;
+  $('preview-toggle').onclick = () => togglePreview();
+  if (store.get(PREVIEW_HIDDEN)) togglePreview(false);
   setupPublic();
 
   try {
