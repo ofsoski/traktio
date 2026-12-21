@@ -460,13 +460,9 @@ test('a removed public list leaves Stremio on save and can be restored as it was
 test('manifests carry the release version, newer than any earlier per-user version', async () => {
   assert.equal((await (await app.request('/manifest.json')).json()).version, version);
   const mine = (await (await app.request(`/${user.id}/manifest.json`)).json()).version;
-  const parts = (v: string) => v.split('.').map(Number);
-  const earlier = parts(`0.1.${Math.floor(Date.now() / 1000)}`);
-  const diff =
-    parts(mine)
-      .map((n, i) => n - earlier[i])
-      .find((d) => d !== 0) ?? 0;
-  assert.ok(diff > 0, `${mine} sorts above ${earlier.join('.')}`);
+  assert.equal(mine, version);
+  const [major, minor] = mine.split('.').map(Number);
+  assert.ok(major > 0 || minor > 2, `${mine} sorts above the 0.2.<timestamp> versions installed before`);
 });
 
 test('unliking a list keeps it in Traktio', async () => {

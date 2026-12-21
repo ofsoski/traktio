@@ -9,7 +9,7 @@ export const ACTIONS: Action[] = ['watchlist-add', 'watchlist-remove', 'rate', '
 export const STARS = [1, 2, 3, 4, 5];
 export const toStars = (value: unknown) => Math.min(5, Math.max(1, Math.round(Number(value)) || 1));
 
-export interface TitleId {
+interface TitleId {
   imdb: string;
   season?: number;
   episode?: number;
@@ -57,7 +57,7 @@ const accounts = perUser(async (user) => {
   };
 });
 
-export interface Watch {
+interface Watch {
   plays: number;
   lastWatchedAt?: string;
 }
@@ -72,7 +72,7 @@ const watchedMovies = perUser(async (user) => {
   );
 });
 
-export interface ShowProgress {
+interface ShowProgress {
   aired: number;
   completed: number;
   lastWatchedAt?: string;

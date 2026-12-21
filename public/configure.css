@@ -772,7 +772,6 @@ ol {
   visibility: visible;
   opacity: 1;
 }
-.setting .tip-text,
 .select-bar .tip-text {
   top: calc(100% + 8px);
   bottom: auto;
@@ -1162,9 +1161,6 @@ ol {
   }
   .tabs {
     gap: 16px;
-  }
-  .row.setting {
-    position: relative;
   }
   .row.setting:has(.placements) {
     grid-template-columns: minmax(0, 1fr);
