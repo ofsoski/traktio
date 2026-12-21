@@ -86,7 +86,7 @@ const community = shared(async (user, type, imdb) => {
   const top = comments.find((c) => !c.spoiler && !/\[spoiler\]/i.test(c.comment));
   const text =
     top && (top.comment.length > COMMENT_LENGTH ? `${top.comment.slice(0, COMMENT_LENGTH - 1)}…` : top.comment);
-  return { stats, comment: top ? `Top Trakt comment: “${text}” — ${top.user.username}` : null };
+  return { stats, comment: top ? `“${text}” — ${top.user.username} (Trakt)` : null };
 });
 
 const compact = (count: number, unit: number, suffix: string) =>

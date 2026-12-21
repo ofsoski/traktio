@@ -655,7 +655,7 @@ test('community stats show counts, and the top comment skips spoilers', async ()
     meta.links.map((l: { category: string; name: string }) => [l.category, l.name]),
     [['Trakt', '48k watchers · 9M plays · 9.1k lists']],
   );
-  assert.equal(meta.description, 'A film.\n\nTop Trakt comment: “Gorgeous film.” — sam');
+  assert.equal(meta.description, 'A film.\n\n“Gorgeous film.” — sam (Trakt)');
   fetchMock.mock.restore();
 });
 
