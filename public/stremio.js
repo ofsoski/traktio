@@ -304,38 +304,35 @@ function addonRow(addon, index) {
       '<span class="tip-text" id="tip-cinemeta" role="tooltip">Some settings may not work as expected while Traktio is below Cinemeta.</span>';
     el.querySelector('.name').append(warn);
   }
-  el.querySelector('.count').textContent = addon.removed
+  const total = ours ? boardCount : boardCats.length;
+  const rows = (n) => `${n} row${n === 1 ? '' : 's'}`;
+  const countText = addon.removed
     ? 'Removed on save'
-    : boardCount
-      ? `${boardCount} row${boardCount > 1 ? 's' : ''}`
-      : 'No rows';
+    : !total
+      ? ''
+      : boardCount === total
+        ? rows(total)
+        : `${boardCount} of ${rows(total)}`;
+  const count = el.querySelector('.count');
+  if (boardCats.length && !ours && !addon.removed) {
+    const toggle = Object.assign(document.createElement('button'), { type: 'button', className: 'count count-btn' });
+    toggle.innerHTML = icon(expanded ? 'up' : 'down');
+    toggle.prepend(countText);
+    toggle.title = expanded ? 'Collapse' : 'Choose rows';
+    toggle.setAttribute('aria-expanded', expanded);
+    toggle.dataset.focus = `expand:${key}`;
+    toggle.onclick = () => {
+      if (expanded) stremio.expanded.delete(key);
+      else stremio.expanded.add(key);
+      render();
+    };
+    count.replaceWith(toggle);
+  } else {
+    count.textContent = countText;
+  }
 
   const controls = el.querySelector('.controls');
-  const anyShown = shownKeys.size > 0;
   controls.append(
-    boardCats.length && !ours && !addon.removed
-      ? button({
-          iconName: anyShown ? 'eye' : 'eyeOff',
-          title: anyShown ? 'Hide all rows' : 'Show all rows',
-          focusKey: `catalogs:${key}`,
-          onclick: () => {
-            for (const cat of boardCats) setCatalogVisible(addon, cat, !anyShown);
-            change();
-          },
-        })
-      : placeholder(),
-    boardCats.length && !ours && !addon.removed
-      ? button({
-          iconName: expanded ? 'up' : 'down',
-          title: expanded ? 'Collapse' : 'Choose rows',
-          focusKey: `expand:${key}`,
-          onclick: () => {
-            if (expanded) stremio.expanded.delete(key);
-            else stremio.expanded.add(key);
-            render();
-          },
-        })
-      : placeholder(),
     removable(addon)
       ? button({
           iconName: addon.removed ? 'restore' : 'trash',
@@ -354,7 +351,23 @@ function addonRow(addon, index) {
   if (expanded && !ours) {
     const list = document.createElement('ul');
     list.className = 'addon-rows';
+    const anyShown = shownKeys.size > 0;
+    const all = document.createElement('li');
+    all.className = 'all';
+    all.append(
+      Object.assign(document.createElement('button'), {
+        type: 'button',
+        className: 'text-btn',
+        textContent: anyShown ? 'Hide all' : 'Show all',
+        onclick: () => {
+          for (const cat of boardCats) setCatalogVisible(addon, cat, !anyShown);
+          change();
+        },
+      }),
+    );
+    all.lastChild.dataset.focus = `catalogs:${key}`;
     list.append(
+      all,
       ...boardCats.map((cat) => {
         const visible = shownKeys.has(catalogKey(cat));
         const item = document.createElement('li');

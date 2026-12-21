@@ -1031,6 +1031,26 @@ ol {
 .addon-rows li.off {
   color: var(--muted);
 }
+.addon-rows li.all {
+  justify-content: flex-end;
+  padding-bottom: 6px;
+}
+.count-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.count-btn:hover,
+.count-btn:focus-visible {
+  color: var(--text);
+  background: var(--hover);
+}
+.count-btn svg {
+  width: 14px;
+  height: 14px;
+}
 
 .preview {
   position: sticky;
