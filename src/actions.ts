@@ -86,7 +86,7 @@ const progress = perUser(async (user, imdb): Promise<ShowProgress> => {
     completed: number;
     last_watched_at?: string;
     seasons?: { number: number; episodes: { number: number; completed: boolean }[] }[];
-  }>(`/shows/${imdb}/progress/watched?hidden=false&specials=false&count_specials=false`);
+  }>(`/shows/${imdb}/progress/watched?hidden=true&specials=true&count_specials=false`);
   return {
     aired: body.aired,
     completed: body.completed,
@@ -150,7 +150,7 @@ export async function actionStreams(user: User, baseUrl: string, type: StremioTy
           {
             name: 'Trakt',
             title: watched
-              ? `✓ ${episode ? 'Episode watched' : 'Watched'} · Mark unwatched`
+              ? `✓ ${episode ? 'Episode watched' : 'Watched'} · Remove last play`
               : `Mark ${episode ? 'episode ' : ''}as watched`,
             url: url(watched ? 'unwatched' : 'watched', stremioId),
           },
@@ -168,6 +168,40 @@ export async function actionStreams(user: User, baseUrl: string, type: StremioTy
   ];
 }
 
+const historyWrites = promiseCache<void>(30_000);
+const OPPOSITE = { watched: 'unwatched', unwatched: 'watched' } as const;
+
+type HistoryChange = { added?: Record<string, number>; deleted?: Record<string, number> } | null;
+const changed = (counts?: Record<string, number>) => Object.values(counts ?? {}).some((n) => n > 0);
+
+async function latestPlay(user: User, id: TitleId): Promise<number | null> {
+  const trakt = await traktFor(user);
+  const episode = id.episode !== undefined;
+  const media = await trakt<{ ids: { trakt: number } }>(
+    episode ? `/shows/${id.imdb}/seasons/${id.season}/episodes/${id.episode}` : `/movies/${id.imdb}`,
+  );
+  const [play] = await trakt<{ id: number }[]>(
+    `/sync/history/${episode ? 'episodes' : 'movies'}/${media.ids.trakt}?limit=1`,
+  );
+  return play?.id ?? null;
+}
+
+async function changeHistory(user: User, action: 'watched' | 'unwatched', type: StremioType, id: TitleId) {
+  if (action === 'watched') {
+    const item = { ids: { imdb: id.imdb } };
+    const body =
+      id.episode === undefined
+        ? { [traktKey(type)]: [item] }
+        : { shows: [{ ...item, seasons: [{ number: id.season, episodes: [{ number: id.episode }] }] }] };
+    const res = await traktPost<HistoryChange>(user, '/sync/history', body);
+    if (!changed(res?.added)) throw new Error(`Trakt has no match for ${id.imdb}`);
+    return;
+  }
+  const play = await latestPlay(user, id);
+  const res = play === null ? null : await traktPost<HistoryChange>(user, '/sync/history/remove', { ids: [play] });
+  if (!changed(res?.deleted)) throw new Error(`No play of ${id.imdb} to remove`);
+}
+
 /** Runs one button's action; returns the confirmation clip to play. */
 export async function runAction(
   user: User,
@@ -178,10 +212,6 @@ export async function runAction(
 ): Promise<string> {
   const item = { ids: { imdb: id.imdb } };
   const body = (extra: object = {}) => ({ [traktKey(type)]: [{ ...item, ...extra }] });
-  const history = () =>
-    id.episode === undefined
-      ? body()
-      : { shows: [{ ...item, seasons: [{ number: id.season, episodes: [{ number: id.episode }] }] }] };
   switch (action) {
     case 'watchlist-add':
       await traktPost(user, '/sync/watchlist', body());
@@ -196,10 +226,11 @@ export async function runAction(
       await traktPost(user, '/sync/ratings/remove', body());
       break;
     case 'watched':
-      await traktPost(user, '/sync/history', history());
-      break;
     case 'unwatched':
-      await traktPost(user, '/sync/history/remove', history());
+      await historyWrites.get(`${user.id}:${action}:${id.imdb}:${id.season}:${id.episode}`, () =>
+        changeHistory(user, action, type, id),
+      );
+      historyWrites.forget(`${user.id}:${OPPOSITE[action]}:${id.imdb}:${id.season}:${id.episode}`);
       break;
   }
   accounts.forget(user);

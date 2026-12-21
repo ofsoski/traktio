@@ -80,7 +80,7 @@ const community = shared(async (user, type, imdb) => {
   const path = `/${traktType(type)}s/${imdb}`;
   const [stats, comments] = await Promise.all([
     trakt<{ watchers: number; plays: number; lists: number }>(`${path}/stats`),
-    trakt<Comment[]>(`${path}/comments/likes?limit=20`).catch(() => []),
+    trakt<Comment[]>(`${path}/comments/likes?limit=20`),
   ]);
   const top = comments.find((c) => !c.spoiler && !/\[spoiler\]/i.test(c.comment));
   const text =
@@ -108,10 +108,11 @@ async function watchedLine(user: User, type: StremioType, imdb: string): Promise
 }
 
 export async function titleMeta(user: User, type: StremioType, imdb: string): Promise<Meta | null> {
+  if (!/^tt\d+$/.test(imdb)) return null;
   const { titleChips, showRatings, markWatched, myActivity, communityStats } = user.settings;
   const [meta, state, title, watched, activity, crowd] = await Promise.all([
     cinemeta(type, imdb),
-    titleChips || myActivity ? titleState(user, imdb) : null,
+    titleChips || myActivity ? titleState(user, imdb).catch(() => null) : null,
     showRatings || myActivity || communityStats ? traktTitle(user, type, imdb).catch(() => null) : null,
     markWatched && type === 'movie' ? isWatched(user, type, { imdb }).catch(() => null) : null,
     myActivity ? watchedLine(user, type, imdb).catch(() => null) : null,
@@ -148,7 +149,7 @@ export async function titleMeta(user: User, type: StremioType, imdb: string): Pr
       : [
           chip(
             'Trakt watched',
-            watched ? '✓ Watched · Mark unwatched' : 'Mark as watched',
+            watched ? '✓ Watched · Remove last play' : 'Mark as watched',
             type,
             `${ACTION_PREFIX}${watched ? 'unwatched' : 'watched'}:${imdb}`,
           ),
@@ -182,7 +183,7 @@ const CONFIRMATIONS: Record<Action, string> = {
   rate: 'Rating saved to Trakt',
   unrate: 'Rating removed from Trakt',
   watched: 'Marked as watched on Trakt',
-  unwatched: 'Removed from your Trakt history',
+  unwatched: 'Last play removed from Trakt',
 };
 
 /** Runs a chip's action and returns a page confirming it, with a chip back to the title. */
