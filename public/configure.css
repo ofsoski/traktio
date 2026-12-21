@@ -675,17 +675,11 @@ ol {
   margin-top: 36px;
 }
 .settings-group h3 {
-  margin: 20px 0 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-.group-hint {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: var(--muted);
+  margin: 28px 0 0;
+  font: 700 24px/1 var(--display);
 }
 .settings-group ol {
-  margin-top: 8px;
+  margin-top: 12px;
   border-top: 1px solid var(--line);
 }
 .setting-text {
