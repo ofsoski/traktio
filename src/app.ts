@@ -8,11 +8,11 @@ import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
-import { ACTIONS, actionStreams, runAction, type Action } from './actions.ts';
+import { actionStreams, actionTarget, runAction, type Action } from './actions.ts';
 import { sweepExpired } from './cache.ts';
 import { config, version } from './config.ts';
 import { rateLimit } from './rateLimit.ts';
-import { ACTION_PREFIX, actionMeta, servesTitlePages, titleMeta } from './titlePage.ts';
+import { ACTION_PREFIX, actionMeta, servesStreams, servesTitlePages, titleMeta } from './titlePage.ts';
 import { checkDb, deleteUser, getUser, saveLists, saveRows, saveSettings, upsertUser, type User } from './db.ts';
 import {
   BROWSE_KINDS,
@@ -397,7 +397,7 @@ const toStremioCatalog = (row: Row) => ({
 const manifestBase = () => ({
   id: 'community.traktio',
   name: 'Traktio',
-  description: 'Trakt lists on your Stremio home screen. Unofficial: not endorsed or certified by Trakt.',
+  description: 'Trakt lists on your Stremio home screen.',
   logo: `${config.baseUrl}/logo.png`,
   types: ['movie', 'series', COMBINED_TYPE],
   stremioAddonsConfig: {
@@ -422,10 +422,10 @@ app.get('/:uid/manifest.json', cors(), (c) => {
   if (!user) return c.json({ error: 'Unknown addon URL' }, 404);
   return c.json({
     ...manifestBase(),
-    version: version.replace(/\d+$/, String(Math.floor(user.updatedAt / 1000))),
+    version,
     resources: [
       'catalog',
-      ...(user.settings.streamActions ? [{ name: 'stream', types: ['movie', 'series'], idPrefixes: ['tt'] }] : []),
+      ...(servesStreams(user.settings) ? [{ name: 'stream', types: ['movie', 'series'], idPrefixes: ['tt'] }] : []),
       ...(servesTitlePages(user.settings)
         ? [{ name: 'meta', types: ['movie', 'series'], idPrefixes: ['tt', ACTION_PREFIX] }]
         : []),
@@ -469,7 +469,7 @@ app.get('/:uid/catalog/*', cors(), catalogHandler);
 app.get('/:uid/stream/*', cors(), async (c) => {
   const user = getUser(c.req.param('uid') ?? '');
   const match = /\/stream\/(movie|series)\/([^/]+)\.json$/.exec(c.req.path);
-  if (!user?.settings.streamActions || !match) return c.json({ streams: [] });
+  if (!user || !servesStreams(user.settings) || !match) return c.json({ streams: [] });
   try {
     const streams = await actionStreams(user, config.baseUrl, match[1] as StremioType, decodeURIComponent(match[2]));
     return c.json({ streams, cacheMaxAge: 0 });
@@ -499,11 +499,10 @@ app.get('/:uid/action/:action/:type/:imdb/:stars?', async (c) => {
   const user = getUser(c.req.param('uid'));
   const action = c.req.param('action') as Action;
   const type = c.req.param('type') as StremioType;
-  const imdb = c.req.param('imdb');
-  if (!user || !ACTIONS.includes(action) || !['movie', 'series'].includes(type) || !/^tt\d+$/.test(imdb))
-    return clip('failed');
+  const target = ['movie', 'series'].includes(type) ? actionTarget(action, type, c.req.param('imdb')) : null;
+  if (!user || !target) return clip('failed');
   try {
-    return clip(await runAction(user, action, type, imdb, Number(c.req.param('stars')) || 0));
+    return clip(await runAction(user, action, type, target, Number(c.req.param('stars')) || 0));
   } catch (err) {
     console.error(`Trakt ${action} failed:`, err);
     return clip('failed');

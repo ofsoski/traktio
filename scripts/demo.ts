@@ -79,6 +79,7 @@ let rows: Row[] = [
   ...list('trending', 'Trending', { kind: 'trending' }),
   ...list('popular', 'Popular', { kind: 'popular' }),
   ...list('history', 'Recently Watched', { kind: 'history' }),
+  ...list('friends', 'Friends Activity', { kind: 'friends' }),
   ...list('favorites', 'Favorites', { kind: 'favorites' }),
   ...list('collection', 'Collection', { kind: 'collection' }),
 ];

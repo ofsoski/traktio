@@ -132,7 +132,7 @@ async function get<T>(path: string, accessToken: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-async function write(method: 'POST' | 'DELETE', path: string, accessToken: string, body?: unknown): Promise<void> {
+async function write(method: 'POST' | 'DELETE', path: string, accessToken: string, body?: unknown): Promise<unknown> {
   const res = await fetch(API + path, {
     method,
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -140,7 +140,7 @@ async function write(method: 'POST' | 'DELETE', path: string, accessToken: strin
     body: JSON.stringify(body),
   });
   await ensureOk(res, path);
-  await res.body?.cancel();
+  return res.json().catch(() => null);
 }
 
 export interface TraktUser {
@@ -192,8 +192,8 @@ export async function traktFor(user: User): Promise<Trakt> {
 }
 
 /** Writes to the user's Trakt account; the watchlist and rating buttons and liking a list use these. */
-export async function traktPost(user: User, path: string, body: unknown): Promise<void> {
-  await write('POST', path, await accessToken(user), body);
+export async function traktPost<T = unknown>(user: User, path: string, body: unknown): Promise<T> {
+  return (await write('POST', path, await accessToken(user), body)) as T;
 }
 
 export async function traktDelete(user: User, path: string): Promise<void> {
