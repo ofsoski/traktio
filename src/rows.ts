@@ -230,7 +230,10 @@ async function friendsActivity(trakt: Trakt, type: RowType): Promise<Item[]> {
         `/users/${encodeURIComponent(slug)}/history${path}?limit=${FRIEND_HISTORY}`,
       )
         .then(asArray)
-        .catch(() => []),
+        .catch((err) => {
+          if (err instanceof TraktError && [401, 403, 404].includes(err.status)) return [];
+          throw err;
+        }),
     ),
   );
   const seen = new Set<string>();

@@ -48,6 +48,7 @@ export interface Settings {
   markWatched: boolean;
   myActivity: boolean;
   communityStats: boolean;
+  topComment: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -57,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   markWatched: false,
   myActivity: false,
   communityStats: false,
+  topComment: false,
 };
 
 /** One row on the configure page, and one Stremio catalog when enabled. */

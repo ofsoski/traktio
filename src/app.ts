@@ -422,7 +422,7 @@ app.get('/:uid/manifest.json', cors(), (c) => {
   if (!user) return c.json({ error: 'Unknown addon URL' }, 404);
   return c.json({
     ...manifestBase(),
-    version: version.replace(/\d+$/, String(Math.floor(user.updatedAt / 1000))),
+    version,
     resources: [
       'catalog',
       ...(servesStreams(user.settings) ? [{ name: 'stream', types: ['movie', 'series'], idPrefixes: ['tt'] }] : []),
