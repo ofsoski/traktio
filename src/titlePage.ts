@@ -1,5 +1,16 @@
-import { ACTIONS, runAction, STARS, titleState, toStars, type Action, type TitleState } from './actions.ts';
-import { sweepExpired } from './cache.ts';
+import {
+  actionTarget,
+  isWatched,
+  movieWatch,
+  runAction,
+  showProgress,
+  STARS,
+  titleState,
+  toStars,
+  type Action,
+  type TitleState,
+} from './actions.ts';
+import { promiseCache } from './cache.ts';
 import type { User } from './db.ts';
 import { FETCH_TIMEOUT_MS, traktFor } from './trakt.ts';
 import type { Settings, StremioType } from './types.ts';
@@ -7,8 +18,10 @@ import type { Settings, StremioType } from './types.ts';
 const CINEMETA = 'https://v3-cinemeta.strem.io/meta';
 export const ACTION_PREFIX = 'traktio:';
 
-/** Traktio supplies title pages when either title-page setting is on. */
-export const servesTitlePages = (settings: Settings) => settings.titleChips || settings.showRatings;
+export const servesTitlePages = (s: Settings) =>
+  s.titleChips || s.showRatings || s.markWatched || s.myActivity || s.communityStats;
+
+export const servesStreams = (s: Settings) => s.streamActions || s.markWatched;
 
 interface Meta {
   id: string;
@@ -35,62 +48,116 @@ const chip = (category: string, name: string, type: StremioType, path: string) =
   url: `stremio:///detail/${type}/${path}`,
 });
 
-const RATING_TTL_MS = 6 * 60 * 60 * 1000;
-const ratings = new Map<string, { at: number; rating: Promise<TraktRating | null> }>();
-sweepExpired(ratings, RATING_TTL_MS, (hit) => hit.at);
+const SHARED_TTL_MS = 6 * 60 * 60 * 1000;
 
-interface TraktRating {
-  rating: number;
-  votes: number;
-  url: string;
+function shared<T>(load: (user: User, type: StremioType, imdb: string) => Promise<T>) {
+  const cache = promiseCache<T>(SHARED_TTL_MS);
+  return (user: User, type: StremioType, imdb: string) => cache.get(`${type}:${imdb}`, () => load(user, type, imdb));
 }
 
-function traktRating(user: User, type: StremioType, imdb: string): Promise<TraktRating | null> {
-  const key = `${type}:${imdb}`;
-  const hit = ratings.get(key);
-  if (hit && Date.now() - hit.at < RATING_TTL_MS) return hit.rating;
-  const traktType = type === 'movie' ? 'movie' : 'show';
-  const rating = traktFor(user)
-    .then((trakt) =>
-      trakt<Record<string, { rating?: number; votes?: number; ids: { slug: string } }>[]>(
-        `/search/imdb/${imdb}?type=${traktType}&extended=full`,
-      ),
-    )
-    .then(([result]) => {
-      const media = result?.[traktType];
-      if (!media?.rating || !media.votes) return null;
-      return { rating: media.rating, votes: media.votes, url: `https://trakt.tv/${traktType}s/${media.ids.slug}` };
-    });
-  rating.catch(() => ratings.delete(key));
-  ratings.set(key, { at: Date.now(), rating });
-  return rating;
+const traktType = (type: StremioType) => (type === 'movie' ? 'movie' : 'show');
+
+const traktTitle = shared(async (user, type, imdb) => {
+  const trakt = await traktFor(user);
+  const [result] = await trakt<Record<string, { rating?: number; votes?: number; ids: { slug: string } }>[]>(
+    `/search/imdb/${imdb}?type=${traktType(type)}&extended=full`,
+  );
+  const media = result?.[traktType(type)];
+  if (!media) return null;
+  return { rating: media.rating, votes: media.votes, url: `https://trakt.tv/${traktType(type)}s/${media.ids.slug}` };
+});
+
+interface Comment {
+  comment: string;
+  spoiler: boolean;
+  user: { username: string };
 }
 
-const formatVotes = (votes: number) =>
-  votes >= 1000 ? `${(votes / 1000).toFixed(votes >= 10_000 ? 0 : 1)}k` : String(votes);
+const COMMENT_LENGTH = 280;
 
-/** Cinemeta's details for the title, with the Trakt rating and chips the user switched on. */
+const community = shared(async (user, type, imdb) => {
+  const trakt = await traktFor(user);
+  const path = `/${traktType(type)}s/${imdb}`;
+  const [stats, comments] = await Promise.all([
+    trakt<{ watchers: number; plays: number; lists: number }>(`${path}/stats`),
+    trakt<Comment[]>(`${path}/comments/likes?limit=20`).catch(() => []),
+  ]);
+  const top = comments.find((c) => !c.spoiler && !/\[spoiler\]/i.test(c.comment));
+  const text =
+    top && (top.comment.length > COMMENT_LENGTH ? `${top.comment.slice(0, COMMENT_LENGTH - 1)}…` : top.comment);
+  return { stats, comment: top ? `“${text}” — ${top.user.username} on Trakt` : null };
+});
+
+const formatCount = (count: number) =>
+  count >= 1000 ? `${(count / 1000).toFixed(count >= 10_000 ? 0 : 1)}k` : String(count);
+
+const formatDate = (iso?: string) =>
+  iso
+    ? ` · ${new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}`
+    : '';
+
+async function watchedLine(user: User, type: StremioType, imdb: string): Promise<string> {
+  if (type === 'movie') {
+    const watch = await movieWatch(user, imdb);
+    if (!watch) return 'Not watched yet';
+    return `Watched${watch.plays > 1 ? ` ${watch.plays} times` : ''}${formatDate(watch.lastWatchedAt)}`;
+  }
+  const show = await showProgress(user, imdb);
+  if (!show.completed) return 'Not watched yet';
+  return `Watched ${show.completed} of ${show.aired} episodes${formatDate(show.lastWatchedAt)}`;
+}
+
 export async function titleMeta(user: User, type: StremioType, imdb: string): Promise<Meta | null> {
-  const { titleChips, showRatings } = user.settings;
-  const [meta, state, rating] = await Promise.all([
+  const { titleChips, showRatings, markWatched, myActivity, communityStats } = user.settings;
+  const [meta, state, title, watched, activity, crowd] = await Promise.all([
     cinemeta(type, imdb),
-    titleChips ? titleState(user, imdb) : null,
-    showRatings ? traktRating(user, type, imdb).catch(() => null) : null,
+    titleChips || myActivity ? titleState(user, imdb) : null,
+    showRatings || myActivity || communityStats ? traktTitle(user, type, imdb).catch(() => null) : null,
+    markWatched && type === 'movie' ? isWatched(user, type, { imdb }).catch(() => null) : null,
+    myActivity ? watchedLine(user, type, imdb).catch(() => null) : null,
+    communityStats ? community(user, type, imdb).catch(() => null) : null,
   ]);
   if (!meta) return null;
+  const traktUrl = title?.url ?? `https://trakt.tv/search/imdb/${imdb}`;
   const links = [
-    ...(rating
+    ...(showRatings && title?.rating && title.votes
       ? [
           {
             category: 'Trakt',
-            name: `★ ${rating.rating.toFixed(1)} · ${formatVotes(rating.votes)} votes`,
-            url: rating.url,
+            name: `★ ${title.rating.toFixed(1)} · ${formatCount(title.votes)} votes`,
+            url: title.url,
           },
         ]
       : []),
-    ...(state ? actionChips(state, type, imdb) : []),
+    ...(activity ? [{ category: 'Your Trakt', name: activity, url: traktUrl }] : []),
+    ...(myActivity && state?.rated
+      ? [{ category: 'Your Trakt', name: `Your rating ${'★'.repeat(state.ratedStars)}`, url: traktUrl }]
+      : []),
+    ...(crowd
+      ? [
+          {
+            category: 'Trakt stats',
+            name: `${formatCount(crowd.stats.watchers)} watchers · ${formatCount(crowd.stats.plays)} plays · ${formatCount(crowd.stats.lists)} lists`,
+            url: traktUrl,
+          },
+        ]
+      : []),
+    ...(titleChips && state ? actionChips(state, type, imdb) : []),
+    ...(watched === null
+      ? []
+      : [
+          chip(
+            'Trakt watched',
+            watched ? '✓ Watched · Mark unwatched' : 'Mark as watched',
+            type,
+            `${ACTION_PREFIX}${watched ? 'unwatched' : 'watched'}:${imdb}`,
+          ),
+        ]),
   ];
-  return { ...meta, links: [...(meta.links ?? []), ...links] };
+  const description = crowd?.comment
+    ? [meta.description, crowd.comment].filter(Boolean).join('\n\n')
+    : meta.description;
+  return { ...meta, description, links: [...(meta.links ?? []), ...links] };
 }
 
 function actionChips({ onWatchlist, rated, ratedStars }: TitleState, type: StremioType, imdb: string) {
@@ -114,17 +181,20 @@ const CONFIRMATIONS: Record<Action, string> = {
   'watchlist-remove': 'Removed from your Trakt watchlist',
   rate: 'Rating saved to Trakt',
   unrate: 'Rating removed from Trakt',
+  watched: 'Marked as watched on Trakt',
+  unwatched: 'Removed from your Trakt history',
 };
 
 /** Runs a chip's action and returns a page confirming it, with a chip back to the title. */
 export async function actionMeta(user: User, type: StremioType, id: string): Promise<Meta | null> {
   const [action, imdb, starsPart] = id.slice(ACTION_PREFIX.length).split(':') as [Action, string, string?];
-  if (!ACTIONS.includes(action) || !/^tt\d+$/.test(imdb ?? '')) return null;
+  const target = /^tt\d+$/.test(imdb ?? '') ? actionTarget(action, type, imdb) : null;
+  if (!target) return null;
   const stars = toStars(starsPart);
   const title = await cinemeta(type, imdb);
   let name = CONFIRMATIONS[action];
   try {
-    await runAction(user, action, type, imdb, stars);
+    await runAction(user, action, type, target, stars);
   } catch (err) {
     console.error(`Trakt ${action} failed:`, err);
     name = 'Couldn’t update Trakt. Try again';

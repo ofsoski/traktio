@@ -70,7 +70,14 @@ test('settings keep only known boolean values', async () => {
     headers: { ...cookie, 'Content-Type': 'application/json' },
     body: JSON.stringify({ streamActions: true, showRatings: 'yes', admin: true }),
   });
-  assert.deepEqual(await res.json(), { showRatings: false, streamActions: true, titleChips: false });
+  assert.deepEqual(await res.json(), {
+    showRatings: false,
+    streamActions: true,
+    titleChips: false,
+    markWatched: false,
+    myActivity: false,
+    communityStats: false,
+  });
 });
 
 test('the public manifest asks Stremio to configure before installing', async () => {
@@ -499,5 +506,170 @@ test('a failed unlike still keeps the list in Traktio', async () => {
     ['78'],
   );
   saveLists(user.id, []);
+  fetchMock.mock.restore();
+});
+
+const OFF = {
+  showRatings: false,
+  streamActions: false,
+  titleChips: false,
+  markWatched: false,
+  myActivity: false,
+  communityStats: false,
+};
+
+function traktRoutes(routes: Record<string, unknown>, posts: Record<string, unknown[]> = {}) {
+  return mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    const { pathname } = new URL(String(url));
+    if (init?.method === 'POST') {
+      (posts[pathname] ??= []).push(JSON.parse(String(init.body)));
+      return Response.json({}, { status: 201 });
+    }
+    const key = Object.keys(routes).find((route) => String(url).includes(route));
+    const value = key ? routes[key] : [];
+    if (typeof value === 'function') return value();
+    return value instanceof Response ? value : Response.json(value);
+  });
+}
+
+test('mark as watched turns on streams and title pages; your activity and stats turn on title pages', async () => {
+  const resources = async () =>
+    (await (await app.request(`/${user.id}/manifest.json`)).json()).resources.map((r: string | { name: string }) =>
+      typeof r === 'string' ? r : r.name,
+    );
+  await api('/api/settings', 'PUT', { ...OFF, markWatched: true });
+  assert.deepEqual(await resources(), ['catalog', 'stream', 'meta']);
+  await api('/api/settings', 'PUT', { ...OFF, myActivity: true });
+  assert.deepEqual(await resources(), ['catalog', 'meta']);
+  await api('/api/settings', 'PUT', { ...OFF, communityStats: true });
+  assert.deepEqual(await resources(), ['catalog', 'meta']);
+});
+
+test('the stream list marks an episode watched, then offers to unmark it', async () => {
+  await api('/api/settings', 'PUT', { ...OFF, markWatched: true });
+  let watched = false;
+  const posts: Record<string, unknown[]> = {};
+  const fetchMock = traktRoutes(
+    {
+      '/shows/tt5/progress/watched': () =>
+        Response.json({
+          aired: 2,
+          completed: watched ? 1 : 0,
+          seasons: [
+            {
+              number: 1,
+              episodes: [
+                { number: 1, completed: watched },
+                { number: 2, completed: false },
+              ],
+            },
+          ],
+        }),
+    },
+    posts,
+  );
+  const streams = async () => (await (await app.request(`/${user.id}/stream/series/tt5:1:1.json`)).json()).streams;
+  const [mark] = await streams();
+  assert.equal(mark.title, 'Mark episode as watched');
+  const res = await app.request(new URL(mark.url).pathname);
+  assert.equal(res.headers.get('Location'), `${config.baseUrl}/actions/marked-watched.mp4`);
+  assert.deepEqual(posts['/sync/history'], [
+    { shows: [{ ids: { imdb: 'tt5' }, seasons: [{ number: 1, episodes: [{ number: 1 }] }] }] },
+  ]);
+  watched = true;
+  const [unmark] = await streams();
+  assert.equal(unmark.title, '✓ Episode watched · Mark unwatched');
+  await app.request(new URL(unmark.url).pathname);
+  assert.equal(posts['/sync/history/remove'].length, 1);
+  fetchMock.mock.restore();
+});
+
+test('a movie page shows your plays and rating, and marks it unwatched', async () => {
+  await api('/api/settings', 'PUT', { ...OFF, markWatched: true, myActivity: true });
+  const posts: Record<string, unknown[]> = {};
+  const fetchMock = traktRoutes(
+    {
+      'cinemeta.strem.io/meta/movie/tt31.json': { meta: { id: 'tt31', name: 'Film' } },
+      '/sync/watched/movies': [
+        { plays: 2, last_watched_at: '2026-03-03T20:00:00.000Z', movie: { ids: { imdb: 'tt31' } } },
+      ],
+      '/sync/ratings/movies': [{ rating: 8, movie: { ids: { imdb: 'tt31' } } }],
+      '/search/imdb/tt31': [{ movie: { ids: { slug: 'film' } } }],
+    },
+    posts,
+  );
+  const { meta } = await (await app.request(`/${user.id}/meta/movie/tt31.json`)).json();
+  const links = (category: string) =>
+    meta.links
+      .filter((l: { category: string }) => l.category === category)
+      .map((l: { name: string; url: string }) => [l.name, l.url]);
+  assert.deepEqual(links('Your Trakt'), [
+    ['Watched 2 times · 3 Mar 2026', 'https://trakt.tv/movies/film'],
+    ['Your rating ★★★★', 'https://trakt.tv/movies/film'],
+  ]);
+  assert.deepEqual(links('Trakt watched'), [
+    ['✓ Watched · Mark unwatched', 'stremio:///detail/movie/traktio:unwatched:tt31'],
+  ]);
+  const done = await (await app.request(`/${user.id}/meta/movie/traktio:unwatched:tt31.json`)).json();
+  assert.equal(done.meta.name, 'Removed from your Trakt history');
+  assert.deepEqual(posts['/sync/history/remove'], [{ movies: [{ ids: { imdb: 'tt31' } }] }]);
+  fetchMock.mock.restore();
+});
+
+test('a show page shows how many episodes you have watched', async () => {
+  await api('/api/settings', 'PUT', { ...OFF, markWatched: true, myActivity: true });
+  const fetchMock = traktRoutes({
+    'cinemeta.strem.io/meta/series/tt32.json': { meta: { id: 'tt32', name: 'Show' } },
+    '/shows/tt32/progress/watched': { aired: 20, completed: 12, last_watched_at: '2026-03-03T20:00:00.000Z' },
+    '/search/imdb/tt32': [{ show: { ids: { slug: 'show' } } }],
+  });
+  const { meta } = await (await app.request(`/${user.id}/meta/series/tt32.json`)).json();
+  assert.deepEqual(
+    meta.links.map((l: { category: string; name: string }) => [l.category, l.name]),
+    [['Your Trakt', 'Watched 12 of 20 episodes · 3 Mar 2026']],
+  );
+  fetchMock.mock.restore();
+});
+
+test('community stats show counts, and the top comment skips spoilers', async () => {
+  await api('/api/settings', 'PUT', { ...OFF, communityStats: true });
+  const fetchMock = traktRoutes({
+    'cinemeta.strem.io/meta/movie/tt41.json': { meta: { id: 'tt41', name: 'Film', description: 'A film.' } },
+    '/movies/tt41/stats': { watchers: 48_200, plays: 120_000, lists: 9_100, collectors: 1, comments: 2, votes: 5 },
+    '/movies/tt41/comments': [
+      { comment: 'The twist is he was dead', spoiler: true, user: { username: 'amy' } },
+      { comment: 'Gorgeous film.', spoiler: false, user: { username: 'sam' } },
+    ],
+    '/search/imdb/tt41': [{ movie: { ids: { slug: 'film' } } }],
+  });
+  const { meta } = await (await app.request(`/${user.id}/meta/movie/tt41.json`)).json();
+  assert.deepEqual(
+    meta.links.map((l: { category: string; name: string }) => [l.category, l.name]),
+    [['Trakt stats', '48k watchers · 120k plays · 9.1k lists']],
+  );
+  assert.equal(meta.description, 'A film.\n\n“Gorgeous film.” — sam on Trakt');
+  fetchMock.mock.restore();
+});
+
+test('Friends Activity shows what friends watched, newest first, once per title', async () => {
+  saveRows(user.id, [row('friends', { type: 'all', source: { kind: 'friends' } })]);
+  const fetchMock = traktRoutes({
+    '/users/me/friends': [
+      { user: { ids: { slug: 'amy' } } },
+      { user: { ids: { slug: 'ben' } } },
+      { user: { ids: { slug: 'shy' } } },
+    ],
+    '/users/amy/history': [
+      { watched_at: '2026-12-20T10:00:00.000Z', movie: { title: 'A', ids: { imdb: 'tt51' } } },
+      { watched_at: '2026-12-01T10:00:00.000Z', show: { title: 'S', ids: { imdb: 'tt52' } } },
+    ],
+    '/users/ben/history': [{ watched_at: '2026-12-21T10:00:00.000Z', show: { title: 'S', ids: { imdb: 'tt52' } } }],
+    '/users/shy/history': new Response('', { status: 401 }),
+  });
+  const res = await app.request(`/${user.id}/catalog/Trakt/friends.json`);
+  assert.deepEqual(
+    (await res.json()).metas.map((m: { id: string }) => m.id),
+    ['tt52', 'tt51'],
+  );
   fetchMock.mock.restore();
 });

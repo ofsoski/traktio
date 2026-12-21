@@ -12,10 +12,11 @@
   <img src="docs/screenshot.png" alt="Traktio configure page" width="720">
 </p>
 
-- Smart lists, Up Next, Airing This Week, Watchlist, Recommended, your lists and liked lists
+- Smart lists, Up Next, Airing This Week, Watchlist, Recommended, Friends Activity, your lists and liked lists
 - Public lists from Trakt
 - Rename, reorder and sort rows, hide watched titles, and preview the result
-- Optional Trakt rating, watchlist and rating buttons on title pages
+- Optional Trakt rating, your activity, community stats, watchlist and rating buttons on title pages
+- Optional Mark as watched buttons for movies and episodes
 - Reorder your Stremio addons and hide their rows (your Stremio login stays in your browser)
 
 Scrobbling is left to Stremio's built-in Trakt integration.

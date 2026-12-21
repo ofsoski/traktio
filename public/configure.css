@@ -778,10 +778,12 @@ ol {
 }
 .demo-chips {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 .demo-chips i {
   font-style: normal;
+  white-space: nowrap;
   padding: 2px 7px;
   border-radius: 99px;
   background: var(--tile);

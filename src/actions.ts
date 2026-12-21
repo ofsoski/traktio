@@ -1,49 +1,116 @@
-import { sweepExpired } from './cache.ts';
+import { promiseCache } from './cache.ts';
 import type { User } from './db.ts';
 import { traktFor, traktPost } from './trakt.ts';
 import type { StremioType } from './types.ts';
 
-export type Action = 'watchlist-add' | 'watchlist-remove' | 'rate' | 'unrate';
-export const ACTIONS: Action[] = ['watchlist-add', 'watchlist-remove', 'rate', 'unrate'];
+export type Action = 'watchlist-add' | 'watchlist-remove' | 'rate' | 'unrate' | 'watched' | 'unwatched';
+export const ACTIONS: Action[] = ['watchlist-add', 'watchlist-remove', 'rate', 'unrate', 'watched', 'unwatched'];
 
 export const STARS = [1, 2, 3, 4, 5];
 export const toStars = (value: unknown) => Math.min(5, Math.max(1, Math.round(Number(value)) || 1));
 
-interface AccountState {
-  watchlist: Set<string>;
-  ratings: Map<string, number>;
+export interface TitleId {
+  imdb: string;
+  season?: number;
+  episode?: number;
+}
+
+function parseTitleId(raw: string): TitleId | null {
+  const match = /^(tt\d+)(?::(\d+):(\d+))?$/.exec(raw);
+  if (!match) return null;
+  return match[2] ? { imdb: match[1], season: Number(match[2]), episode: Number(match[3]) } : { imdb: match[1] };
+}
+
+export function actionTarget(action: Action, type: StremioType, raw: string): TitleId | null {
+  const id = parseTitleId(raw);
+  if (!ACTIONS.includes(action) || !id) return null;
+  const watchedAction = action === 'watched' || action === 'unwatched';
+  if (watchedAction && type === 'series' && id.episode === undefined) return null;
+  return id;
 }
 
 const STATE_TTL_MS = 2 * 60 * 1000;
-const states = new Map<string, { at: number; state: Promise<AccountState> }>();
-sweepExpired(states, STATE_TTL_MS, (hit) => hit.at);
 
-async function loadState(user: User): Promise<AccountState> {
-  const trakt = await traktFor(user);
-  type Entry = { movie?: { ids: { imdb?: string } }; show?: { ids: { imdb?: string } }; rating?: number };
-  const [watchlist, ratings] = await Promise.all([
-    trakt<Entry[]>('/sync/watchlist/movie,show'),
-    Promise.all([trakt<Entry[]>('/sync/ratings/movies'), trakt<Entry[]>('/sync/ratings/shows')]).then((r) => r.flat()),
-  ]);
-  const imdb = (entry: Entry) => (entry.movie ?? entry.show)?.ids.imdb;
+function perUser<T>(load: (user: User, key: string) => Promise<T>) {
+  const cache = promiseCache<T>(STATE_TTL_MS);
   return {
-    watchlist: new Set(watchlist.map(imdb).filter((id) => id != null)),
-    ratings: new Map(ratings.flatMap((entry) => (imdb(entry) && entry.rating ? [[imdb(entry)!, entry.rating]] : []))),
+    get: (user: User, key = '') => cache.get(`${user.id}:${key}`, () => load(user, key)),
+    forget: (user: User, key = '') => cache.forget(`${user.id}:${key}`),
   };
 }
 
-async function stateFor(user: User): Promise<AccountState> {
-  const cached = states.get(user.id);
-  if (cached && Date.now() - cached.at < STATE_TTL_MS) return cached.state;
-  const state = loadState(user);
-  state.catch(() => states.delete(user.id));
-  states.set(user.id, { at: Date.now(), state });
-  return state;
+type Entry = { movie?: { ids: { imdb?: string } }; show?: { ids: { imdb?: string } } };
+const imdbOf = (entry: Entry) => (entry.movie ?? entry.show)?.ids.imdb;
+
+const accounts = perUser(async (user) => {
+  const trakt = await traktFor(user);
+  type Rated = Entry & { rating?: number };
+  const [watchlist, ratings] = await Promise.all([
+    trakt<Entry[]>('/sync/watchlist/movie,show'),
+    Promise.all([trakt<Rated[]>('/sync/ratings/movies'), trakt<Rated[]>('/sync/ratings/shows')]).then((r) => r.flat()),
+  ]);
+  return {
+    watchlist: new Set(watchlist.map(imdbOf).filter((id) => id != null)),
+    ratings: new Map(
+      ratings.flatMap((entry) => (imdbOf(entry) && entry.rating ? [[imdbOf(entry)!, entry.rating]] : [])),
+    ),
+  };
+});
+
+export interface Watch {
+  plays: number;
+  lastWatchedAt?: string;
+}
+
+const watchedMovies = perUser(async (user) => {
+  const trakt = await traktFor(user);
+  const movies = await trakt<(Entry & { plays: number; last_watched_at?: string })[]>('/sync/watched/movies');
+  return new Map(
+    movies.flatMap((entry): [string, Watch][] =>
+      imdbOf(entry) ? [[imdbOf(entry)!, { plays: entry.plays, lastWatchedAt: entry.last_watched_at }]] : [],
+    ),
+  );
+});
+
+export interface ShowProgress {
+  aired: number;
+  completed: number;
+  lastWatchedAt?: string;
+  episodes: Set<string>;
+}
+
+const progress = perUser(async (user, imdb): Promise<ShowProgress> => {
+  const trakt = await traktFor(user);
+  const body = await trakt<{
+    aired: number;
+    completed: number;
+    last_watched_at?: string;
+    seasons?: { number: number; episodes: { number: number; completed: boolean }[] }[];
+  }>(`/shows/${imdb}/progress/watched?hidden=false&specials=false&count_specials=false`);
+  return {
+    aired: body.aired,
+    completed: body.completed,
+    lastWatchedAt: body.last_watched_at,
+    episodes: new Set(
+      (body.seasons ?? []).flatMap((season) =>
+        season.episodes.filter((e) => e.completed).map((e) => `${season.number}:${e.number}`),
+      ),
+    ),
+  };
+});
+
+export const movieWatch = async (user: User, imdb: string) => (await watchedMovies.get(user)).get(imdb) ?? null;
+export const showProgress = (user: User, imdb: string) => progress.get(user, imdb);
+
+export async function isWatched(user: User, type: StremioType, id: TitleId): Promise<boolean | null> {
+  if (type === 'movie') return (await movieWatch(user, id.imdb)) !== null;
+  if (id.episode === undefined) return null;
+  return (await showProgress(user, id.imdb)).episodes.has(`${id.season}:${id.episode}`);
 }
 
 /** The user's watchlist and rating for one title, with the rating on the five-star scale. */
 export async function titleState(user: User, imdb: string) {
-  const state = await stateFor(user);
+  const state = await accounts.get(user);
   const rated = state.ratings.get(imdb);
   return {
     onWatchlist: state.watchlist.has(imdb),
@@ -56,24 +123,48 @@ export type TitleState = Awaited<ReturnType<typeof titleState>>;
 
 const traktKey = (type: StremioType) => (type === 'movie' ? 'movies' : 'shows');
 
-/** The buttons for one title. Episodes (tt123:1:2) act on their show. */
 export async function actionStreams(user: User, baseUrl: string, type: StremioType, stremioId: string) {
-  const imdb = stremioId.split(':')[0];
-  const { onWatchlist, rated, ratedStars } = await titleState(user, imdb);
-  const url = (action: Action, stars?: number) =>
-    `${baseUrl}/${user.id}/action/${action}/${type}/${imdb}${stars ? `/${stars}` : ''}`;
+  const id = parseTitleId(stremioId);
+  if (!id) return [];
+  const { streamActions, markWatched } = user.settings;
+  const [state, watched] = await Promise.all([
+    streamActions ? titleState(user, id.imdb) : null,
+    markWatched ? isWatched(user, type, id) : null,
+  ]);
+  const url = (action: Action, target = id.imdb, stars?: number) =>
+    `${baseUrl}/${user.id}/action/${action}/${type}/${target}${stars ? `/${stars}` : ''}`;
+  const episode = id.episode !== undefined;
   return [
-    {
-      name: 'Trakt',
-      title: onWatchlist ? '✓ On watchlist · Remove' : '＋ Add to watchlist',
-      url: url(onWatchlist ? 'watchlist-remove' : 'watchlist-add'),
-    },
-    ...STARS.map((stars) => ({
-      name: 'Trakt',
-      title: `${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}${stars === ratedStars ? '  Your rating' : ''}`,
-      url: url('rate', stars),
-    })),
-    ...(rated ? [{ name: 'Trakt', title: 'Clear rating', url: url('unrate') }] : []),
+    ...(state
+      ? [
+          {
+            name: 'Trakt',
+            title: state.onWatchlist ? '✓ On watchlist · Remove' : '＋ Add to watchlist',
+            url: url(state.onWatchlist ? 'watchlist-remove' : 'watchlist-add'),
+          },
+        ]
+      : []),
+    ...(watched === null
+      ? []
+      : [
+          {
+            name: 'Trakt',
+            title: watched
+              ? `✓ ${episode ? 'Episode watched' : 'Watched'} · Mark unwatched`
+              : `Mark ${episode ? 'episode ' : ''}as watched`,
+            url: url(watched ? 'unwatched' : 'watched', stremioId),
+          },
+        ]),
+    ...(state
+      ? [
+          ...STARS.map((stars) => ({
+            name: 'Trakt',
+            title: `${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}${stars === state.ratedStars ? '  Your rating' : ''}`,
+            url: url('rate', id.imdb, stars),
+          })),
+          ...(state.rated ? [{ name: 'Trakt', title: 'Clear rating', url: url('unrate') }] : []),
+        ]
+      : []),
   ];
 }
 
@@ -82,11 +173,15 @@ export async function runAction(
   user: User,
   action: Action,
   type: StremioType,
-  imdb: string,
+  id: TitleId,
   stars: number,
 ): Promise<string> {
-  const item = { ids: { imdb } };
+  const item = { ids: { imdb: id.imdb } };
   const body = (extra: object = {}) => ({ [traktKey(type)]: [{ ...item, ...extra }] });
+  const history = () =>
+    id.episode === undefined
+      ? body()
+      : { shows: [{ ...item, seasons: [{ number: id.season, episodes: [{ number: id.episode }] }] }] };
   switch (action) {
     case 'watchlist-add':
       await traktPost(user, '/sync/watchlist', body());
@@ -100,13 +195,23 @@ export async function runAction(
     case 'unrate':
       await traktPost(user, '/sync/ratings/remove', body());
       break;
+    case 'watched':
+      await traktPost(user, '/sync/history', history());
+      break;
+    case 'unwatched':
+      await traktPost(user, '/sync/history/remove', history());
+      break;
   }
-  states.delete(user.id);
+  accounts.forget(user);
+  watchedMovies.forget(user);
+  progress.forget(user, id.imdb);
   const clips: Record<Action, string> = {
     'watchlist-add': 'watchlist-added',
     'watchlist-remove': 'watchlist-removed',
     rate: 'rated',
     unrate: 'rating-removed',
+    watched: 'marked-watched',
+    unwatched: 'marked-unwatched',
   };
   return clips[action];
 }

@@ -251,7 +251,7 @@ async function undoStremioSync() {
 
 const isCinemeta = (addon) => addon.manifest.id === 'com.linvo.cinemeta';
 function aboveCinemeta() {
-  if (!settings.showRatings && !settings.titleChips) return true;
+  if (![...document.querySelectorAll('[data-above-cinemeta]')].some((input) => input.checked)) return true;
   const cinemeta = stremio.addons.findIndex((addon) => isCinemeta(addon) && !addon.removed);
   return cinemeta === -1 || stremio.addons.findIndex(isOurs) < cinemeta;
 }

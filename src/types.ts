@@ -14,7 +14,8 @@ export type Source =
   | { kind: 'calendar' }
   | { kind: 'recommendations' }
   | { kind: 'trending' }
-  | { kind: 'popular' };
+  | { kind: 'popular' }
+  | { kind: 'friends' };
 
 export type SourceKind = Source['kind'];
 
@@ -44,12 +45,18 @@ export interface Settings {
   showRatings: boolean;
   streamActions: boolean;
   titleChips: boolean;
+  markWatched: boolean;
+  myActivity: boolean;
+  communityStats: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   showRatings: false,
   streamActions: false,
   titleChips: false,
+  markWatched: false,
+  myActivity: false,
+  communityStats: false,
 };
 
 /** One row on the configure page, and one Stremio catalog when enabled. */
