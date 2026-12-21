@@ -615,11 +615,8 @@ test('a movie page shows your plays and rating, and removes the last play', asyn
       .filter((l: { category: string }) => l.category === category)
       .map((l: { name: string; url: string }) => [l.name, l.url]);
   assert.deepEqual(links('Your Trakt'), [
-    ['Watched 2 times · 3 Mar 2026', 'https://trakt.tv/movies/film'],
+    ['✓ Watched 2 times · 3 Mar 2026 · Undo last play', 'stremio:///detail/movie/traktio:unwatched:tt31'],
     ['Your rating ★★★★', 'https://trakt.tv/movies/film'],
-  ]);
-  assert.deepEqual(links('Trakt watched'), [
-    ['✓ Watched 2 times · Undo last play', 'stremio:///detail/movie/traktio:unwatched:tt31'],
   ]);
   const done = await (await app.request(`/${user.id}/meta/movie/traktio:unwatched:tt31.json`)).json();
   assert.equal(done.meta.name, 'Removed from your Trakt history');
@@ -656,7 +653,7 @@ test('community stats show counts, and the top comment skips spoilers', async ()
   const { meta } = await (await app.request(`/${user.id}/meta/movie/tt41.json`)).json();
   assert.deepEqual(
     meta.links.map((l: { category: string; name: string }) => [l.category, l.name]),
-    [['Trakt stats', '48k watchers · 9M plays · 9.1k lists']],
+    [['Trakt', '48k watchers · 9M plays · 9.1k lists']],
   );
   assert.equal(meta.description, 'A film.\n\n“Gorgeous film.” — sam on Trakt');
   fetchMock.mock.restore();

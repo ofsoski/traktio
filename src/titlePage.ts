@@ -125,6 +125,16 @@ export async function titleMeta(user: User, type: StremioType, imdb: string): Pr
   if (!meta) return null;
   const plays = watched ? (await movieWatch(user, imdb).catch(() => null))?.plays : 1;
   const traktUrl = title?.url ?? `https://trakt.tv/search/imdb/${imdb}`;
+  const unwatch = plays && plays > 1 ? 'Undo last play' : 'Mark unwatched';
+  const watchedChip =
+    watched === null
+      ? null
+      : chip(
+          'Your Trakt',
+          watched ? (activity ? `✓ ${activity} · ${unwatch}` : unwatchLabel(false, plays)) : 'Mark as watched',
+          type,
+          `${ACTION_PREFIX}${watched ? 'unwatched' : 'watched'}:${imdb}`,
+        );
   const links = [
     ...(showRatings && title?.rating && title.votes
       ? [
@@ -135,30 +145,20 @@ export async function titleMeta(user: User, type: StremioType, imdb: string): Pr
           },
         ]
       : []),
-    ...(activity ? [{ category: 'Your Trakt', name: activity, url: traktUrl }] : []),
-    ...(myActivity && state?.rated
-      ? [{ category: 'Your Trakt', name: `Your rating ${'★'.repeat(state.ratedStars)}`, url: traktUrl }]
-      : []),
     ...(crowd
       ? [
           {
-            category: 'Trakt stats',
+            category: 'Trakt',
             name: `${formatCount(crowd.stats.watchers)} watchers · ${formatCount(crowd.stats.plays)} plays · ${formatCount(crowd.stats.lists)} lists`,
             url: traktUrl,
           },
         ]
       : []),
+    ...(watchedChip ? [watchedChip] : activity ? [{ category: 'Your Trakt', name: activity, url: traktUrl }] : []),
     ...(titleChips && state ? actionChips(state, type, imdb) : []),
-    ...(watched === null
-      ? []
-      : [
-          chip(
-            'Trakt watched',
-            watched ? unwatchLabel(false, plays) : 'Mark as watched',
-            type,
-            `${ACTION_PREFIX}${watched ? 'unwatched' : 'watched'}:${imdb}`,
-          ),
-        ]),
+    ...(myActivity && !titleChips && state?.rated
+      ? [{ category: 'Your Trakt', name: `Your rating ${'★'.repeat(state.ratedStars)}`, url: traktUrl }]
+      : []),
   ];
   const description = crowd?.comment
     ? [meta.description, crowd.comment].filter(Boolean).join('\n\n')
@@ -170,7 +170,7 @@ function actionChips({ onWatchlist, rated, ratedStars }: TitleState, type: Strem
   const action = (name: Action, stars?: number) => `${ACTION_PREFIX}${name}:${imdb}${stars ? `:${stars}` : ''}`;
   return [
     chip(
-      'Trakt watchlist',
+      'Your Trakt',
       onWatchlist ? '✓ On watchlist · Remove' : '＋ Add to watchlist',
       type,
       action(onWatchlist ? 'watchlist-remove' : 'watchlist-add'),

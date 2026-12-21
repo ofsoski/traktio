@@ -1588,7 +1588,8 @@ a.brand {
   border-radius: 6px;
   font-style: italic;
 }
-.title-preview [data-for] i {
+.title-preview [data-for] i,
+.title-preview i[data-for] {
   background: color-mix(in oklch, var(--accent) 30%, transparent);
 }
 .tp-stream.ours {

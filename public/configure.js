@@ -1234,6 +1234,8 @@ function renderTitlePreview() {
     el.classList.toggle('hinted', peek);
     el.classList.toggle('off', !on);
   }
+  for (const row of document.querySelectorAll('#title-preview .tp-link:not([data-for])'))
+    row.hidden = !row.querySelector('i[data-for]:not([hidden])');
   const box = $('title-preview');
   const target = box.querySelector('.hinted');
   if (
