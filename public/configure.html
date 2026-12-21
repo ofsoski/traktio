@@ -104,186 +104,207 @@
         </div>
 
         <div id="settings-view" hidden>
-          <ol>
-            <li class="row setting">
-              <span class="setting-name"
-                ><label for="show-ratings">Trakt rating under Genres and Cast</label
-                ><span class="tip"
-                  ><button
-                    type="button"
-                    class="tip-btn"
-                    aria-label="What this does"
-                    aria-describedby="tip-show-ratings"
-                    data-icon="info"
-                  ></button
-                  ><span class="tip-text" id="tip-show-ratings" role="tooltip"
-                    >Adds the Trakt rating under Genres and Cast.<span class="demo"
-                      ><span class="demo-label">Genres</span><span class="demo-chips"><i>Drama</i><i>Sci-Fi</i></span
-                      ><span class="demo-label">Trakt</span
-                      ><span class="demo-chips"><i class="hit">★ 8.6 · 12k votes</i></span></span
-                    ></span
-                  ></span
-                ></span
-              >
-              <input
-                type="checkbox"
-                role="switch"
-                id="show-ratings"
-                class="switch"
-                data-setting="showRatings"
-                data-above-cinemeta
-              />
-            </li>
-            <li class="row setting">
-              <span class="setting-name"
-                ><label for="my-activity">Your Trakt activity under Genres and Cast</label
-                ><span class="tip"
-                  ><button
-                    type="button"
-                    class="tip-btn"
-                    aria-label="What this does"
-                    aria-describedby="tip-my-activity"
-                    data-icon="info"
-                  ></button
-                  ><span class="tip-text" id="tip-my-activity" role="tooltip"
-                    >Adds your plays, episode progress, last watched date and rating under Genres and Cast.<span
-                      class="demo"
-                      ><span class="demo-label">Your Trakt</span
-                      ><span class="demo-chips"
-                        ><i class="hit">Watched 2 times · 3 Mar 2026</i><i class="hit">Your rating ★★★★</i></span
+          <section class="settings-group" aria-labelledby="group-title-page">
+            <h3 id="group-title-page">Title page</h3>
+            <p class="group-hint">Shown under Genres and Cast when you open a movie or show.</p>
+            <ol>
+              <li class="row setting">
+                <div class="setting-text">
+                  <span class="setting-name"
+                    ><label for="show-ratings">Trakt rating</label
+                    ><span class="tip"
+                      ><button
+                        type="button"
+                        class="tip-btn"
+                        aria-label="Show an example"
+                        aria-describedby="tip-show-ratings"
+                        data-icon="info"
+                      ></button
+                      ><span class="tip-text" id="tip-show-ratings" role="tooltip"
+                        ><span class="demo"
+                          ><span class="demo-label">Genres</span
+                          ><span class="demo-chips"><i>Drama</i><i>Sci-Fi</i></span
+                          ><span class="demo-label">Trakt</span
+                          ><span class="demo-chips"><i class="hit">★ 8.6 · 12k votes</i></span></span
+                        ></span
                       ></span
                     ></span
-                  ></span
-                ></span
-              >
-              <input
-                type="checkbox"
-                role="switch"
-                id="my-activity"
-                class="switch"
-                data-setting="myActivity"
-                data-above-cinemeta
-              />
-            </li>
-            <li class="row setting">
-              <span class="setting-name"
-                ><label for="community-stats">Trakt stats and top comment</label
-                ><span class="tip"
-                  ><button
-                    type="button"
-                    class="tip-btn"
-                    aria-label="What this does"
-                    aria-describedby="tip-community-stats"
-                    data-icon="info"
-                  ></button
-                  ><span class="tip-text" id="tip-community-stats" role="tooltip"
-                    >Adds watcher, play and list counts under Genres and Cast, and the top spoiler-free comment under
-                    the description.<span class="demo"
-                      ><span class="demo-label">Trakt stats</span
-                      ><span class="demo-chips"><i class="hit">48k watchers · 120k plays · 9.1k lists</i></span></span
-                    ></span
-                  ></span
-                ></span
-              >
-              <input
-                type="checkbox"
-                role="switch"
-                id="community-stats"
-                class="switch"
-                data-setting="communityStats"
-                data-above-cinemeta
-              />
-            </li>
-            <li class="row setting">
-              <span class="setting-name"
-                ><label for="title-chips">Trakt watchlist &amp; ratings under Genres and Cast</label
-                ><span class="tip"
-                  ><button
-                    type="button"
-                    class="tip-btn"
-                    aria-label="What this does"
-                    aria-describedby="tip-title-chips"
-                    data-icon="info"
-                  ></button
-                  ><span class="tip-text" id="tip-title-chips" role="tooltip"
-                    >Adds watchlist and rating buttons under Genres and Cast.<span class="demo"
-                      ><span class="demo-label">Genres</span><span class="demo-chips"><i>Comedy</i><i>Drama</i></span
-                      ><span class="demo-label">Trakt watchlist</span
-                      ><span class="demo-chips"><i class="hit">＋ Add to watchlist</i></span
-                      ><span class="demo-label">Rate on Trakt</span
-                      ><span class="demo-chips"
-                        ><i class="hit">★</i><i class="hit">★★</i><i class="hit">★★★</i></span
+                  >
+                  <span class="setting-desc" id="desc-show-ratings">Trakt’s score and number of votes.</span>
+                </div>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  id="show-ratings"
+                  class="switch"
+                  data-setting="showRatings"
+                  aria-describedby="desc-show-ratings"
+                  data-above-cinemeta
+                />
+              </li>
+              <li class="row setting">
+                <div class="setting-text">
+                  <span class="setting-name"
+                    ><label for="my-activity">Your activity</label
+                    ><span class="tip"
+                      ><button
+                        type="button"
+                        class="tip-btn"
+                        aria-label="Show an example"
+                        aria-describedby="tip-my-activity"
+                        data-icon="info"
+                      ></button
+                      ><span class="tip-text" id="tip-my-activity" role="tooltip"
+                        ><span class="demo"
+                          ><span class="demo-label">Your Trakt</span
+                          ><span class="demo-chips"
+                            ><i class="hit">Watched 2 times · 3 Mar 2026</i><i class="hit">Your rating ★★★★</i></span
+                          ></span
+                        ></span
                       ></span
                     ></span
-                  ></span
-                ></span
-              >
-              <input
-                type="checkbox"
-                role="switch"
-                id="title-chips"
-                class="switch"
-                data-setting="titleChips"
-                data-above-cinemeta
-              />
-            </li>
-            <li class="row setting">
-              <span class="setting-name"
-                ><label for="stream-actions">Trakt watchlist &amp; ratings in the stream list</label
-                ><span class="tip"
-                  ><button
-                    type="button"
-                    class="tip-btn"
-                    aria-label="What this does"
-                    aria-describedby="tip-stream-actions"
-                    data-icon="info"
-                  ></button
-                  ><span class="tip-text" id="tip-stream-actions" role="tooltip"
-                    >Adds watchlist and rating options to the stream list.<span class="demo"
-                      ><span class="demo-stream other"
-                        ><span><b>1080p</b>4.6 GB</span><i></i></span
-                      ><span class="demo-label">Traktio</span
-                      ><span class="demo-stream"
-                        ><span><b>Trakt</b>＋ Add to watchlist</span><i></i></span
-                      ><span class="demo-stream"
-                        ><span><b>Trakt</b>★★★☆☆</span><i></i></span></span></span></span
-              ></span>
-              <input type="checkbox" role="switch" id="stream-actions" class="switch" data-setting="streamActions" />
-            </li>
-            <li class="row setting">
-              <span class="setting-name"
-                ><label for="mark-watched">Mark as watched on Trakt</label
-                ><span class="tip"
-                  ><button
-                    type="button"
-                    class="tip-btn"
-                    aria-label="What this does"
-                    aria-describedby="tip-mark-watched"
-                    data-icon="info"
-                  ></button
-                  ><span class="tip-text" id="tip-mark-watched" role="tooltip"
-                    >Adds a Mark as watched button to the stream list for movies and episodes, and under Genres and Cast
-                    for movies.<span class="demo"
-                      ><span class="demo-stream other"
-                        ><span><b>1080p</b>4.6 GB</span><i></i></span
-                      ><span class="demo-label">Traktio</span
-                      ><span class="demo-stream"
-                        ><span><b>Trakt</b>Mark episode as watched</span><i></i></span></span></span></span
-              ></span>
-              <input
-                type="checkbox"
-                role="switch"
-                id="mark-watched"
-                class="switch"
-                data-setting="markWatched"
-                data-above-cinemeta
-              />
-            </li>
-            <li class="row setting">
-              <span class="setting-name">Delete my data</span>
-              <button id="delete-data" class="danger">Delete</button>
-            </li>
-          </ol>
+                  >
+                  <span class="setting-desc" id="desc-my-activity"
+                    >How many times you watched it, episode progress and your rating.</span
+                  >
+                </div>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  id="my-activity"
+                  class="switch"
+                  data-setting="myActivity"
+                  aria-describedby="desc-my-activity"
+                  data-above-cinemeta
+                />
+              </li>
+              <li class="row setting">
+                <div class="setting-text">
+                  <span class="setting-name"
+                    ><label for="community-stats">Stats and top comment</label
+                    ><span class="tip"
+                      ><button
+                        type="button"
+                        class="tip-btn"
+                        aria-label="Show an example"
+                        aria-describedby="tip-community-stats"
+                        data-icon="info"
+                      ></button
+                      ><span class="tip-text" id="tip-community-stats" role="tooltip"
+                        ><span class="demo"
+                          ><span class="demo-label">Trakt stats</span
+                          ><span class="demo-chips"
+                            ><i class="hit">48k watchers · 120k plays · 9.1k lists</i></span
+                          ></span
+                        ></span
+                      ></span
+                    ></span
+                  >
+                  <span class="setting-desc" id="desc-community-stats"
+                    >Watcher, play and list counts, and the top spoiler-free comment.</span
+                  >
+                </div>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  id="community-stats"
+                  class="switch"
+                  data-setting="communityStats"
+                  aria-describedby="desc-community-stats"
+                  data-above-cinemeta
+                />
+              </li>
+            </ol>
+          </section>
+          <section class="settings-group" aria-labelledby="group-buttons">
+            <h3 id="group-buttons">Buttons</h3>
+            <ol>
+              <li class="row setting">
+                <div class="setting-text">
+                  <span class="setting-name"
+                    ><span id="label-watchlist">Watchlist and rating</span
+                    ><span class="tip"
+                      ><button
+                        type="button"
+                        class="tip-btn"
+                        aria-label="Show an example"
+                        aria-describedby="tip-watchlist"
+                        data-icon="info"
+                      ></button
+                      ><span class="tip-text" id="tip-watchlist" role="tooltip"
+                        ><span class="demo"
+                          ><span class="demo-label">Trakt watchlist</span
+                          ><span class="demo-chips"><i class="hit">＋ Add to watchlist</i></span
+                          ><span class="demo-label">Rate on Trakt</span
+                          ><span class="demo-chips"
+                            ><i class="hit">★</i><i class="hit">★★</i><i class="hit">★★★</i></span
+                          ></span
+                        ></span
+                      ></span
+                    ></span
+                  >
+                  <span class="setting-desc">Add to your watchlist or rate from one to five stars.</span>
+                </div>
+                <div class="placements" role="group" aria-labelledby="label-watchlist">
+                  <label class="placement"
+                    ><input type="checkbox" id="title-chips" data-setting="titleChips" data-above-cinemeta />Title
+                    page</label
+                  >
+                  <label class="placement"
+                    ><input type="checkbox" id="stream-actions" data-setting="streamActions" />Stream list</label
+                  >
+                </div>
+              </li>
+              <li class="row setting">
+                <div class="setting-text">
+                  <span class="setting-name"
+                    ><label for="mark-watched">Mark as watched</label
+                    ><span class="tip"
+                      ><button
+                        type="button"
+                        class="tip-btn"
+                        aria-label="Show an example"
+                        aria-describedby="tip-mark-watched"
+                        data-icon="info"
+                      ></button
+                      ><span class="tip-text" id="tip-mark-watched" role="tooltip"
+                        ><span class="demo"
+                          ><span class="demo-stream other"
+                            ><span><b>1080p</b>4.6 GB</span><i></i></span
+                          ><span class="demo-label">Traktio</span
+                          ><span class="demo-stream"
+                            ><span><b>Trakt</b>Mark episode as watched</span><i></i></span></span></span></span
+                  ></span>
+                  <span class="setting-desc" id="desc-mark-watched"
+                    >Movies and episodes in the stream list, movies on the title page.</span
+                  >
+                </div>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  id="mark-watched"
+                  class="switch"
+                  data-setting="markWatched"
+                  aria-describedby="desc-mark-watched"
+                  data-above-cinemeta
+                />
+              </li>
+            </ol>
+          </section>
+          <section class="settings-group" aria-labelledby="group-account">
+            <h3 id="group-account">Account</h3>
+            <ol>
+              <li class="row setting">
+                <div class="setting-text">
+                  <span class="setting-name">Delete my data</span>
+                  <span class="setting-desc"
+                    >Revokes Trakt access and removes your rows and settings. Your addon stops working.</span
+                  >
+                </div>
+                <button id="delete-data" class="danger">Delete</button>
+              </li>
+            </ol>
+          </section>
         </div>
 
         <div id="stremio-view" hidden>
