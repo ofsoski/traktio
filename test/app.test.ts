@@ -77,6 +77,7 @@ test('settings keep only known boolean values', async () => {
     markWatched: false,
     myActivity: false,
     communityStats: false,
+    topComment: false,
   });
 });
 
@@ -512,6 +513,7 @@ const OFF = {
   markWatched: false,
   myActivity: false,
   communityStats: false,
+  topComment: false,
 };
 
 const HISTORY_CHANGED = { added: { movies: 1, episodes: 1 }, deleted: { movies: 1, episodes: 1 } };
@@ -635,8 +637,8 @@ test('a show page shows how many episodes you have watched', async () => {
   fetchMock.mock.restore();
 });
 
-test('community stats show counts, and the top comment skips spoilers', async () => {
-  await api('/api/settings', 'PUT', { ...OFF, communityStats: true });
+test('Trakt stats show counts, and the top comment skips spoilers', async () => {
+  await api('/api/settings', 'PUT', { ...OFF, communityStats: true, topComment: true });
   const fetchMock = traktRoutes({
     'cinemeta.strem.io/meta/movie/tt41.json': { meta: { id: 'tt41', name: 'Film', description: 'A film.' } },
     '/movies/tt41/stats': { watchers: 48_200, plays: 9_007_000, lists: 9_100, collectors: 1, comments: 2, votes: 5 },
@@ -704,5 +706,18 @@ test('a watchlist add Trakt cannot match plays the failed clip', async () => {
   const fetchMock = traktRoutes({}, {}, { added: { movies: 0 }, not_found: { movies: [{ ids: { imdb: 'tt72' } }] } });
   const res = await app.request(`/${user.id}/action/watchlist-add/movie/tt72`);
   assert.equal(res.headers.get('Location'), `${config.baseUrl}/actions/failed.mp4`);
+  fetchMock.mock.restore();
+});
+
+test('stats and the top comment are separate settings', async () => {
+  const fetchMock = traktRoutes({
+    'cinemeta.strem.io/meta/movie/tt42.json': { meta: { id: 'tt42', name: 'Film', description: 'A film.' } },
+    '/movies/tt42/stats': { watchers: 10, plays: 20, lists: 30 },
+    '/movies/tt42/comments': [{ comment: 'Lovely.', spoiler: false, user: { username: 'sam' } }],
+  });
+  await api('/api/settings', 'PUT', { ...OFF, topComment: true });
+  const { meta } = await (await app.request(`/${user.id}/meta/movie/tt42.json`)).json();
+  assert.equal(meta.description, 'A film.\n\n“Lovely.” — sam (Trakt)');
+  assert.deepEqual(meta.links, []);
   fetchMock.mock.restore();
 });

@@ -20,7 +20,7 @@ const CINEMETA = 'https://v3-cinemeta.strem.io/meta';
 export const ACTION_PREFIX = 'traktio:';
 
 export const servesTitlePages = (s: Settings) =>
-  s.titleChips || s.showRatings || s.markWatched || s.myActivity || s.communityStats;
+  s.titleChips || s.showRatings || s.markWatched || s.myActivity || s.communityStats || s.topComment;
 
 export const servesStreams = (s: Settings) => s.streamActions || s.markWatched;
 
@@ -76,17 +76,16 @@ interface Comment {
 
 const COMMENT_LENGTH = 280;
 
-const community = shared(async (user, type, imdb) => {
-  const trakt = await traktFor(user);
-  const path = `/${traktType(type)}s/${imdb}`;
-  const [stats, comments] = await Promise.all([
-    trakt<{ watchers: number; plays: number; lists: number }>(`${path}/stats`),
-    trakt<Comment[]>(`${path}/comments/likes?limit=20`),
-  ]);
+const communityStats = shared(async (user, type, imdb) =>
+  (await traktFor(user))<{ watchers: number; plays: number; lists: number }>(`/${traktType(type)}s/${imdb}/stats`),
+);
+
+const topComment = shared(async (user, type, imdb) => {
+  const comments = await (await traktFor(user))<Comment[]>(`/${traktType(type)}s/${imdb}/comments/likes?limit=20`);
   const top = comments.find((c) => !c.spoiler && !/\[spoiler\]/i.test(c.comment));
   const text =
     top && (top.comment.length > COMMENT_LENGTH ? `${top.comment.slice(0, COMMENT_LENGTH - 1)}…` : top.comment);
-  return { stats, comment: top ? `“${text}” — ${top.user.username} (Trakt)` : null };
+  return top ? `“${text}” — ${top.user.username} (Trakt)` : null;
 });
 
 const compact = (count: number, unit: number, suffix: string) =>
@@ -113,14 +112,22 @@ async function watchedLine(user: User, type: StremioType, imdb: string): Promise
 
 export async function titleMeta(user: User, type: StremioType, imdb: string): Promise<Meta | null> {
   if (!/^tt\d+$/.test(imdb)) return null;
-  const { titleChips, showRatings, markWatched, myActivity, communityStats } = user.settings;
-  const [meta, state, title, watched, activity, crowd] = await Promise.all([
+  const {
+    titleChips,
+    showRatings,
+    markWatched,
+    myActivity,
+    communityStats: wantsStats,
+    topComment: wantsComment,
+  } = user.settings;
+  const [meta, state, title, watched, activity, stats, comment] = await Promise.all([
     cinemeta(type, imdb),
     titleChips || myActivity ? titleState(user, imdb).catch(() => null) : null,
-    showRatings || myActivity || communityStats ? traktTitle(user, type, imdb).catch(() => null) : null,
+    showRatings || myActivity || wantsStats ? traktTitle(user, type, imdb).catch(() => null) : null,
     markWatched && type === 'movie' ? isWatched(user, type, { imdb }).catch(() => null) : null,
     myActivity ? watchedLine(user, type, imdb).catch(() => null) : null,
-    communityStats ? community(user, type, imdb).catch(() => null) : null,
+    wantsStats ? communityStats(user, type, imdb).catch(() => null) : null,
+    wantsComment ? topComment(user, type, imdb).catch(() => null) : null,
   ]);
   if (!meta) return null;
   const plays = watched ? (await movieWatch(user, imdb).catch(() => null))?.plays : 1;
@@ -145,11 +152,11 @@ export async function titleMeta(user: User, type: StremioType, imdb: string): Pr
           },
         ]
       : []),
-    ...(crowd
+    ...(stats
       ? [
           {
             category: 'Trakt',
-            name: `${formatCount(crowd.stats.watchers)} watchers · ${formatCount(crowd.stats.plays)} plays · ${formatCount(crowd.stats.lists)} lists`,
+            name: `${formatCount(stats.watchers)} watchers · ${formatCount(stats.plays)} plays · ${formatCount(stats.lists)} lists`,
             url: traktUrl,
           },
         ]
@@ -160,9 +167,7 @@ export async function titleMeta(user: User, type: StremioType, imdb: string): Pr
       ? [{ category: 'Your Trakt', name: `Your rating ${'★'.repeat(state.ratedStars)}`, url: traktUrl }]
       : []),
   ];
-  const description = crowd?.comment
-    ? [meta.description, crowd.comment].filter(Boolean).join('\n\n')
-    : meta.description;
+  const description = comment ? [meta.description, comment].filter(Boolean).join('\n\n') : meta.description;
   return { ...meta, description, links: [...(meta.links ?? []), ...links] };
 }
 
